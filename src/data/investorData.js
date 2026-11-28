@@ -452,7 +452,7 @@ SAS, dont le siège social est situé au 2 rue du Puigmal, 66800 Saillagouse, im
 (Ci-après désignées collectivement les "Parties" et individuellement une "Partie")
 
 PRÉAMBULE
-Les Parties souhaitent entrer en discussions concernant l'acquisition potentielle par la Partie Réceptrice des droits de développement d'un ou plusieurs portefeuilles de projets photovoltaïques développés par la Partie Divulgatrice (ci-après le "Projet").
+Les Parties souhaitent entrer en discussions concernant l'acquisition potentielle par la Partie Réceptrice des droits de développement d'un ou plusieurs portefeuilles de projets photovoltaïques et de stockage d'énergie par batteries (BESS) développés par la Partie Divulgatrice (ci-après le "Projet").
 Dans ce cadre, la Partie Divulgatrice sera amenée à communiquer à la Partie Réceptrice des informations strictement confidentielles et stratégiques.
 
 ARTICLE 1 - DÉFINITION DES INFORMATIONS CONFIDENTIELLES
@@ -460,7 +460,7 @@ Sont considérées comme "Informations Confidentielles" toutes les informations,
 Cela inclut expressément, sans s'y limiter :
 - Les listes de projets, fichiers Excel, coordonnées géographiques, parcelles cadastrales et documents d'urbanisme (Déclarations Préalables, Permis de Construire).
 - Les accords fonciers, promesses de bail emphytéotique et conditions financières associées.
-- Les accords de distribution, de partenariat, et les structures de coûts (CAPEX/OPEX) négociés avec des tiers (notamment les constructeurs et équipementiers).
+- Les accords de distribution, de partenariat, et les structures de coûts (CAPEX/OPEX) négociés avec des tiers (notamment les fournisseurs de batteries, constructeurs et équipementiers).
 - L'existence même des discussions entre les Parties.
 
 ARTICLE 2 - OBLIGATIONS DE LA PARTIE RÉCEPTRICE
@@ -834,6 +834,36 @@ const PV_SITES = [
 ];
 
 // ============================================================================
+// PROJETS BESS - Portefeuille FARADAY (24 Sites Sécurisés • 12,00 MW / 24,00 MW)
+// ============================================================================
+export const FARADAY_SITES = [
+  { id: 1,  name: 'ORÈGUE',                              ville: 'ORÈGUE',                              dept: '64', cp: '64120', client: 'LABEGUERIE',   bailleur: 'Bruno LABEGUERIE',      posteSource: 'GUICHE',    distHta: '11.3 km', quotePart: '92,73 k€/MW', zoneCre: 'Poche signal-prix soutirage',  kw: 500, kwh: 1044, loyer: 2000, capexUnit: 229000, ebitda: '64 312 €', payback: '7.9 ans', type: 'BESS Stand-Alone HTA 20 kV', statut: 'URBA OK', lat: 43.422826, lng: -1.175860 },
+  { id: 2,  name: 'SAINT-FÉLIX-DE-REILLAC-ET-MORTEMART', ville: 'Saint-Félix-de-Reillac-et-Mortemart', dept: '24', cp: '24260', client: 'LAPORTE',      bailleur: 'Dominique LAPORTE',     posteSource: 'MANOIRE',   distHta: '14.9 km', quotePart: '92,73 k€/MW', zoneCre: 'Poche signal-prix injection',  kw: 500, kwh: 1044, loyer: 2000, capexUnit: 229000, ebitda: '64 312 €', payback: '7.9 ans', type: 'BESS Stand-Alone HTA 20 kV', statut: 'URBA OK', lat: 45.013041, lng: 0.883966 },
+  { id: 3,  name: 'MONTAUT (LINDMANN 1)',                ville: 'MONTAUT',                             dept: '24', cp: '24560', client: 'LINDMANN 1',   bailleur: 'Jean-Noël LINDMANN',    posteSource: 'DOUDRAC',   distHta: '8.3 km',  quotePart: '92,73 k€/MW', zoneCre: 'Poche signal-prix injection',  kw: 500, kwh: 1044, loyer: 2000, capexUnit: 229000, ebitda: '64 312 €', payback: '7.9 ans', type: 'BESS Stand-Alone HTA 20 kV', statut: 'URBA OK', lat: 44.748242, lng: 0.648624 },
+  { id: 4,  name: 'MONTAUT (LINDMANN 2)',                ville: 'MONTAUT',                             dept: '24', cp: '24560', client: 'LINDMANN 2',   bailleur: 'Jean-Noël LINDMANN',    posteSource: 'DOUDRAC',   distHta: '8.7 km',  quotePart: '92,73 k€/MW', zoneCre: 'Poche signal-prix injection',  kw: 500, kwh: 1044, loyer: 2000, capexUnit: 229000, ebitda: '64 312 €', payback: '7.9 ans', type: 'BESS Stand-Alone HTA 20 kV', statut: 'URBA OK', lat: 44.744290, lng: 0.649104 },
+  { id: 5,  name: 'SAINT-MARTIN-DE-FRESSENGEAS',         ville: 'SAINT-MARTIN-DE-FRESSENGEAS',         dept: '24', cp: '24800', client: 'GILBERT',      bailleur: 'Eric GILBERT',          posteSource: 'THIVIERS',  distHta: '6.3 km',  quotePart: '92,73 k€/MW', zoneCre: 'Poche signal-prix injection',  kw: 500, kwh: 1044, loyer: 2000, capexUnit: 229000, ebitda: '64 312 €', payback: '7.9 ans', type: 'BESS Stand-Alone HTA 20 kV', statut: 'URBA OK', lat: 45.448472, lng: 0.831813 },
+  { id: 6,  name: 'MAREUIL EN PÉRIGORD (RAYMONDAUD 3)',  ville: 'Mareuil en Périgord',                 dept: '24', cp: '24340', client: 'RAYMONDAUD 3', bailleur: 'Jérôme RAYMONDAUD',     posteSource: 'PIOVIT',    distHta: '2.9 km',  quotePart: '92,73 k€/MW', zoneCre: 'Poche signal-prix soutirage',  kw: 500, kwh: 1044, loyer: 2000, capexUnit: 229000, ebitda: '64 312 €', payback: '7.9 ans', type: 'BESS Stand-Alone HTA 20 kV', statut: 'URBA OK', lat: 45.467742, lng: 0.496211 },
+  { id: 7,  name: 'ROUSSINES',                           ville: 'ROUSSINES',                           dept: '16', cp: '16310', client: 'MICHAUD',      bailleur: 'Michel MICHAUD',        posteSource: 'MONTBRON',  distHta: '13.7 km', quotePart: '92,73 k€/MW', zoneCre: 'Zone standard Enedis',         kw: 500, kwh: 1044, loyer: 2000, capexUnit: 229000, ebitda: '64 312 €', payback: '7.9 ans', type: 'BESS Stand-Alone HTA 20 kV', statut: 'URBA OK', lat: 45.751190, lng: 0.627192 },
+  { id: 8,  name: 'THIVIERS',                            ville: 'THIVIERS',                            dept: '24', cp: '24800', client: 'MOUTON',       bailleur: 'Benoit MOUTON',         posteSource: 'THIVIERS',  distHta: '0.7 km',  quotePart: '92,73 k€/MW', zoneCre: 'Poche signal-prix injection',  kw: 500, kwh: 1044, loyer: 2000, capexUnit: 229000, ebitda: '64 312 €', payback: '7.9 ans', type: 'BESS Stand-Alone HTA 20 kV', statut: 'URBA OK', lat: 45.410609, lng: 0.901426 },
+  { id: 9,  name: 'MAREUIL EN PÉRIGORD (BOUDY)',         ville: 'MAREUIL EN PÉRIGORD',                 dept: '24', cp: '24340', client: 'BOUDY',        bailleur: 'Nathalie BOUDY',        posteSource: 'PIOVIT',    distHta: '5.8 km',  quotePart: '92,73 k€/MW', zoneCre: 'Poche signal-prix soutirage',  kw: 500, kwh: 1044, loyer: 2000, capexUnit: 229000, ebitda: '64 312 €', payback: '7.9 ans', type: 'BESS Stand-Alone HTA 20 kV', statut: 'URBA OK', lat: 45.505395, lng: 0.512789 },
+  { id: 10, name: 'MAREUIL EN PÉRIGORD (BREJASSOU)',     ville: 'MAREUIL EN PÉRIGORD',                 dept: '24', cp: '24340', client: 'BREJASSOU',    bailleur: 'Thierry BREJASSOU',     posteSource: 'PIOVIT',    distHta: '8.2 km',  quotePart: '92,73 k€/MW', zoneCre: 'Poche signal-prix soutirage',  kw: 500, kwh: 1044, loyer: 2000, capexUnit: 229000, ebitda: '64 312 €', payback: '7.9 ans', type: 'BESS Stand-Alone HTA 20 kV', statut: 'URBA OK', lat: 45.456055, lng: 0.562191 },
+  { id: 11, name: 'MAREUIL EN PÉRIGORD (BOYER)',         ville: 'MAREUIL EN PÉRIGORD',                 dept: '24', cp: '24340', client: 'BOYER',        bailleur: 'Philippe BOYER',        posteSource: 'BRANTOME',  distHta: '8.2 km',  quotePart: '92,73 k€/MW', zoneCre: 'Poche signal-prix soutirage',  kw: 500, kwh: 1044, loyer: 2000, capexUnit: 229000, ebitda: '64 312 €', payback: '7.9 ans', type: 'BESS Stand-Alone HTA 20 kV', statut: 'URBA OK', lat: 45.456972, lng: 0.588672 },
+  { id: 12, name: 'SAINT-FÉLIX-DE-BOURDEILLES',          ville: 'ST FÉLIX DE BOURDEILLES',             dept: '24', cp: '24340', client: 'HAUTHIER',     bailleur: 'Jean-Claude HAUTHIER',  posteSource: 'BRANTOME',  distHta: '5.5 km',  quotePart: '92,73 k€/MW', zoneCre: 'Poche signal-prix soutirage',  kw: 500, kwh: 1044, loyer: 2000, capexUnit: 229000, ebitda: '64 312 €', payback: '7.9 ans', type: 'BESS Stand-Alone HTA 20 kV', statut: 'URBA OK', lat: 45.404406, lng: 0.556102 },
+  { id: 13, name: 'SAINT-FRONT-SUR-NIZONNE (ROBY 4)',    ville: 'Saint-Front-sur-Nizonne',             dept: '24', cp: '24300', client: 'ROBY 4',       bailleur: 'Loïc ROBY',             posteSource: 'NONTRON',   distHta: '5.5 km',  quotePart: '92,73 k€/MW', zoneCre: 'Poche signal-prix soutirage',  kw: 500, kwh: 1044, loyer: 2000, capexUnit: 229000, ebitda: '64 312 €', payback: '7.9 ans', type: 'BESS Stand-Alone HTA 20 kV', statut: 'URBA OK', lat: 45.476914, lng: 0.616311 },
+  { id: 14, name: 'MAREUIL EN PÉRIGORD (RAYMONDAUD 1)',  ville: 'Mareuil en Périgord',                 dept: '24', cp: '24340', client: 'RAYMONDAUD 1', bailleur: 'Jérôme RAYMONDAUD',     posteSource: 'PIOVIT',    distHta: '7.1 km',  quotePart: '92,73 k€/MW', zoneCre: 'Poche signal-prix soutirage',  kw: 500, kwh: 1044, loyer: 2000, capexUnit: 229000, ebitda: '64 312 €', payback: '7.9 ans', type: 'BESS Stand-Alone HTA 20 kV', statut: 'URBA OK', lat: 45.460154, lng: 0.550039 },
+  { id: 15, name: 'LA CHAPELLE-MONTMOREAU (PEYROU)',     ville: 'La Chapelle-Montmoreau',              dept: '24', cp: '24300', client: 'PEYROU',       bailleur: 'Alain PEYROU',          posteSource: 'BRANTOME',  distHta: '6.5 km',  quotePart: '92,73 k€/MW', zoneCre: 'Poche signal-prix soutirage',  kw: 500, kwh: 1044, loyer: 2000, capexUnit: 229000, ebitda: '64 312 €', payback: '7.9 ans', type: 'BESS Stand-Alone HTA 20 kV', statut: 'URBA OK', lat: 45.439060, lng: 0.658747 },
+  { id: 16, name: 'MAREUIL EN PÉRIGORD (AIMONT)',        ville: 'MAREUIL EN PÉRIGORD',                 dept: '24', cp: '24340', client: 'AIMONT',       bailleur: 'Jean Luc AIMONT',       posteSource: 'PIOVIT',    distHta: '4.2 km',  quotePart: '92,73 k€/MW', zoneCre: 'Poche signal-prix soutirage',  kw: 500, kwh: 1044, loyer: 2000, capexUnit: 229000, ebitda: '64 312 €', payback: '7.9 ans', type: 'BESS Stand-Alone HTA 20 kV', statut: 'URBA OK', lat: 45.451890, lng: 0.506771 },
+  { id: 17, name: 'LA CHAPELLE-MONTMOREAU (ROBY 3)',     ville: 'La Chapelle-Montmoreau',              dept: '24', cp: '24300', client: 'ROBY 3',       bailleur: 'Bernard ROBY',          posteSource: 'NONTRON',   distHta: '6.4 km',  quotePart: '92,73 k€/MW', zoneCre: 'Poche signal-prix soutirage',  kw: 500, kwh: 1044, loyer: 2000, capexUnit: 229000, ebitda: '64 312 €', payback: '7.9 ans', type: 'BESS Stand-Alone HTA 20 kV', statut: 'URBA OK', lat: 45.458108, lng: 0.648253 },
+  { id: 18, name: 'MAREUIL EN PÉRIGORD (GUSTON 2)',      ville: 'MAREUIL EN PÉRIGORD',                 dept: '24', cp: '24340', client: 'GUSTON 2',     bailleur: 'Damien GUSTON',         posteSource: 'PIOVIT',    distHta: '5.6 km',  quotePart: '92,73 k€/MW', zoneCre: 'Poche signal-prix soutirage',  kw: 500, kwh: 1044, loyer: 2000, capexUnit: 229000, ebitda: '64 312 €', payback: '7.9 ans', type: 'BESS Stand-Alone HTA 20 kV', statut: 'URBA OK', lat: 45.466363, lng: 0.531131 },
+  { id: 19, name: 'MAREUIL EN PÉRIGORD (GUSTON)',        ville: 'Mareuil en Périgord',                 dept: '24', cp: '24340', client: 'GUSTON',       bailleur: 'Damien GUSTON',         posteSource: 'PIOVIT',    distHta: '6.3 km',  quotePart: '92,73 k€/MW', zoneCre: 'Poche signal-prix soutirage',  kw: 500, kwh: 1044, loyer: 2000, capexUnit: 229000, ebitda: '64 312 €', payback: '7.9 ans', type: 'BESS Stand-Alone HTA 20 kV', statut: 'URBA OK', lat: 45.467296, lng: 0.540699 },
+  { id: 20, name: 'MAREUIL EN PÉRIGORD (ROBY 2)',        ville: 'Mareuil en Périgord',                 dept: '24', cp: '24340', client: 'ROBY 2',       bailleur: 'Loïc ROBY',             posteSource: 'NONTRON',   distHta: '7.8 km',  quotePart: '92,73 k€/MW', zoneCre: 'Poche signal-prix soutirage',  kw: 500, kwh: 1044, loyer: 2000, capexUnit: 229000, ebitda: '64 312 €', payback: '7.9 ans', type: 'BESS Stand-Alone HTA 20 kV', statut: 'URBA OK', lat: 45.473880, lng: 0.578598 },
+  { id: 21, name: 'LESSAC',                              ville: 'Lessac',                              dept: '16', cp: '16500', client: 'VALLEE',       bailleur: 'Joël VALLEE',           posteSource: 'CONFOLENS', distHta: '9.8 km',  quotePart: '92,73 k€/MW', zoneCre: 'Poche signal-prix injection',  kw: 500, kwh: 1044, loyer: 2000, capexUnit: 229000, ebitda: '64 312 €', payback: '7.9 ans', type: 'BESS Stand-Alone HTA 20 kV', statut: 'URBA OK', lat: 46.077322, lng: 0.621342 },
+  { id: 22, name: 'LA CHAPELLE-MONTMOREAU (ROBY)',       ville: 'La Chapelle-Montmoreau',              dept: '24', cp: '24300', client: 'ROBY',         bailleur: 'Bernard ROBY',          posteSource: 'NONTRON',   distHta: '7.1 km',  quotePart: '92,73 k€/MW', zoneCre: 'Poche signal-prix soutirage',  kw: 500, kwh: 1044, loyer: 2000, capexUnit: 229000, ebitda: '64 312 €', payback: '7.9 ans', type: 'BESS Stand-Alone HTA 20 kV', statut: 'URBA OK', lat: 45.451608, lng: 0.654974 },
+  { id: 23, name: 'BEYSSENAC',                           ville: 'Beyssenac',                           dept: '19', cp: '19230', client: 'CELERIE',      bailleur: 'Thomas CELERIE',        posteSource: 'LUBERSAC',  distHta: '10.0 km', quotePart: '92,73 k€/MW', zoneCre: 'Zone standard Enedis',         kw: 500, kwh: 1044, loyer: 2000, capexUnit: 229000, ebitda: '64 312 €', payback: '7.9 ans', type: 'BESS Stand-Alone HTA 20 kV', statut: 'URBA OK', lat: 45.400772, lng: 1.284338 },
+  { id: 24, name: 'MAISONNISSES',                        ville: 'Maisonnisses',                        dept: '23', cp: '23150', client: 'LARDY',        bailleur: 'LARDY',                 posteSource: 'LAVAUD',    distHta: '9.3 km',  quotePart: '92,73 k€/MW', zoneCre: 'Zone standard Enedis',         kw: 500, kwh: 1044, loyer: 2000, capexUnit: 229000, ebitda: '64 312 €', payback: '7.9 ans', type: 'BESS Stand-Alone HTA 20 kV', statut: 'URBA OK', lat: 46.067977, lng: 1.907527 },
+];
+
+// ============================================================================
 // PORTEFEUILLES
 // ============================================================================
 export const PORTFOLIOS = [
@@ -1028,6 +1058,124 @@ export const PORTFOLIOS = [
       ],
     },
   },
+  {
+    id: 'faraday',
+    name: 'Portefeuille Stockage Batteries Autonome FARADAY',
+    type: 'BESS',
+    typeBadge: 'BESS Stand-Alone • HTA 20 kV',
+    seller: 'ENR COURTAGE M&A',
+    color: 'cyan',
+    icon: 'Battery',
+    description: 'Portefeuille consolidé de 24 centrales de stockage stationnaire par batteries autonomes (BESS Stand-Alone), raccordées HTA / 20 kV en Nouvelle-Aquitaine (Dordogne, Charente, Corrèze, Creuse, Pyrénées-Atlantiques).',
+    descriptionShort: 'Modèle Clean Horizon Scénario Central 20 ans (2027-2046) • Montage Pour Compte Tiers • Architecture modulaire CESC Mercury 261 évolutive de 500 kW (12,0 MW / 25,06 MWh) à 1 MW par site (24,0 MW / 50,11 MWh).',
+    kpis: {
+      totalPower: '12,0 / 24,0 MW',
+      totalPowerLabel: 'Puissance Modulable',
+      totalPowerSub: '(24 sites • 500 kW ou 1 MW/site)',
+      sites: 24,
+      sitesLabel: 'sites BESS sécurisés',
+      sitesStatus: '24 baux emphytéotiques 20 ans sécurisés',
+      metric1: { label: 'Capacité Stockage', value: '25,06 / 50,11 MWh', sub: 'CESC Mercury 261 (2h)' },
+      metric2: { label: 'CAPEX Pour Compte Tiers', value: '5,50 / 10,51 M€', sub: '229 k€ (500 kW) ou 438 k€ (1 MW) / site' },
+    },
+    highlights: [
+      {
+        icon: 'ShieldCheck',
+        title: 'Sécurisation Foncière Longue Durée (20 Ans)',
+        text: '24 baux emphytéotiques de 20 ans sécurisés à loyer fixe maîtrisé : 2 000 €/an/site en configuration 500 kW (48 000 €/an) ou 4 000 €/an/site en configuration 1 MW (96 000 €/an), indexation +1,5 %/an.',
+      },
+      {
+        icon: 'Zap',
+        title: 'Ingénierie Modulaire & Évolutivité 500 kW → 1 MW',
+        text: 'Architecture CESC Mercury 261 (armoires 125 kW / 261 kWh) permettant de déployer 4 armoires (500 kW / 1 044 kWh) ou 8 armoires (1 MW / 2 088 kWh) sur chaque site raccordé HTA 20 kV.',
+      },
+      {
+        icon: 'TrendingUp',
+        title: 'Revenus Multi-Piliers Clean Horizon & Dette Senior 80/20',
+        text: 'Modèle Clean Horizon Scénario Central 20 ans (Trading, aFRR Capacity, aFRR Energy, Mécanisme de Capacité) avec levier dette senior 80% sur 12 ans à 4,30% tout compris (DSCR min ≥ 1,41x).',
+      },
+    ],
+    sites: FARADAY_SITES,
+    footerNote: 'Promesses de bail, Étude Clean Horizon, Dossier Prêteur & Matrice Caparéseau sous NDA',
+    dataRoom: {
+      categories: [
+        { name: 'Juridique', icon: 'Scale', files: [
+          { name: 'Promesse de Bail BESS — LABEGUERIE (64120 ORÈGUE)', type: 'PDF', size: '4.8 Mo', fileUrl: '/documents/dataroom/Promesse_de_bail_LABEGUERIE_signe.pdf' },
+          { name: 'Recueil Promesses de Bail Emphytéotique 20 ans — 24 sites FARADAY', type: 'PDF', size: '18.4 Mo', fileUrl: '/documents/dataroom/Promesse_de_bail_LABEGUERIE_signe.pdf' },
+          { name: 'Note juridique structuration SPV & Pour Compte Tiers FARADAY', type: 'PDF', size: '2.1 Mo' },
+        ]},
+        { name: 'Technique', icon: 'Wrench', files: [
+          { name: 'Fiche technique armoire CESC Mercury 261 (125 kW / 261 kWh)', type: 'PDF', size: '3.4 Mo', fileUrl: '/documents/dataroom/Fiche_technique_CESC_Mercury_261.pdf' },
+          { name: 'Certificat de garantie constructeur CESC Mercury 261', type: 'PDF', size: '1.8 Mo', fileUrl: '/documents/dataroom/Certificat_de_garantie_CESC_Mercury_261.pdf' },
+          { name: 'Plans dalle béton & implantation type 500 kW / 1 MW HTA 20 kV', type: 'PDF', size: '6.2 Mo' },
+          { name: 'Fiches synoptiques — 24 centrales BESS FARADAY', type: 'PDF', size: '21.6 Mo' },
+        ]},
+        { name: 'Financier', icon: 'Calculator', files: [
+          { name: 'Étude de marché & Courbes de revenus Clean Horizon 20 ans (Scénario Central)', type: 'PDF', size: '4.5 Mo' },
+          { name: 'Dossier Prêteur Senior FARADAY — 24 Sites (Dette 80/20 • 12 ans • 4,30%)', type: 'PDF', size: '3.8 Mo' },
+          { name: 'Business Plan Consolidé FARADAY 500 kW vs 1 MW (Pour Compte Tiers)', type: 'XLSX', size: '48 Ko' },
+        ]},
+        { name: 'Réseau', icon: 'Network', files: [
+          { name: 'Matrice Caparéseau ODRE — 24 sites & 11 Postes Sources HTA 20 kV', type: 'XLSX', size: '42 Ko' },
+          { name: 'Analyse zonage CRE 2025-227 & Bonus Stockage TURPE 7', type: 'PDF', size: '5.4 Mo' },
+        ]},
+      ],
+    },
+    teaserData: {
+      pillars: [
+        {
+          icon: 'ShieldCheck',
+          title: 'Sécurisation Foncière Longue Durée (20 Ans)',
+          items: [
+            '24 baux emphytéotiques de 20 ans sécurisés avec les propriétaires fonciers',
+            'Loyer fixe maîtrisé : 2 000 €/an/site en 500 kW (48 000 €/an consolidé)',
+            'Option d\'extension prévue : 4 000 €/an/site en 1 MW (96 000 €/an consolidé)',
+            'Indexation contractuelle plafonnée à +1,5 %/an sur toute la durée du bail',
+          ],
+          bottomStat: { label: '24/24 baux sécurisés 20 ans • Emprise HTA validée', value: true },
+        },
+        {
+          icon: 'Zap',
+          title: 'Ingénierie & Évolutivité 500 kW → 1 MW',
+          items: [
+            'Architecture modulaire CESC Mercury 261 (armoires LFP 125 kW / 261 kWh)',
+            'Configuration de base 500 kW : 4 armoires / 1 044 kWh par site (12,0 MW / 25,06 MWh)',
+            'Configuration augmentée 1 MW : 8 armoires / 2 088 kWh par site (24,0 MW / 50,11 MWh)',
+            'Rendement AC-AC 88 %, disponibilité 98 %, dégradation 1,37 %/an (1 cycle/jour)',
+          ],
+          bottomStat: { label: 'Doublement de capacité natif sur foncier identique', value: true },
+        },
+        {
+          icon: 'TrendingUp',
+          title: 'Revenus Multi-Piliers Modélisés par Clean Horizon',
+          items: [
+            'Courbes Clean Horizon Scénario Central sur 20 ans (2027-2046)',
+            '4 piliers : Trading (MA, DA, ID), aFRR Capacity, aFRR Energy & Mécanisme de Capacité',
+            'Frais agrégateur maîtrisés à 12 % des revenus corrigés',
+            'Exonération TURPE 7 stockage (Délibération CRE 2025-227)',
+          ],
+          bottomStat: { label: 'Revenus bancables audités Clean Horizon 20 ans', value: true },
+        },
+        {
+          icon: 'Landmark',
+          title: 'Bancabilité & Structuration Dette Senior',
+          items: [
+            'Montage Pour Compte Tiers clé en main (229 k€/site en 500 kW • 438 k€/site en 1 MW)',
+            'Financement Dette Senior 80 % / Fonds Propres 20 % sur 12 ans (Post-prêt : 8 ans)',
+            'Taux tout compris 4,30 % (4,10 % nominal + 0,20 % assurance emprunteur)',
+            'DSCR Minimum ≥ 1,41x et DSCR Moyen ≥ 1,82x (conformité prêteur ≥ 1,20x)',
+          ],
+          bottomStat: { label: 'Conformité bancaire validée sur 12/12 années de prêt', value: true },
+        },
+      ],
+      cycleTimeline: [
+        { label: 'Charge Heures Creuses / Solaire', time: '02h00 – 05h00 & 12h00 – 15h00', color: 'cyan' },
+        { label: 'Réserve Secondaire aFRR Capacity', time: 'En continu 24h/24 (Blocs 4h RTE)', color: 'cyan' },
+        { label: 'Activation aFRR Energy & Arbitrage', time: 'Pointes Matin 07h–10h & Soir 18h–21h', color: 'amber' },
+        { label: 'Mécanisme de Capacité (PP1 / PP2)', time: 'Disponibilité certifiée Hiver RTE', color: 'amber' },
+      ],
+    },
+  },
 ];
 
 // ============================================================================
@@ -1095,7 +1243,7 @@ export function generateExclusiveMandateText({
   rcsCity = '[Ville]',
   representativeName = '[Nom Représentant]',
   representativeRole = '[Fonction]',
-  portfolioName = 'Portefeuille HÉLIOS',
+  portfolioName = 'Portefeuille HÉLIOS & FARADAY',
   offerType = 'total',
   selectedSitesCount = 25,
   amountEur = 2500000,
@@ -1218,7 +1366,7 @@ ${legalForm}, dont le siège social est situé au ${headOffice}, immatriculée a
 (Ci-après désignées collectivement les "Parties" et individuellement une "Partie")
 
 PRÉAMBULE
-Les Parties souhaitent entrer en discussions concernant l'acquisition potentielle par la Partie Réceptrice des droits de développement d'un ou plusieurs portefeuilles de projets photovoltaïques développés par la Partie Divulgatrice (ci-après le "Projet").
+Les Parties souhaitent entrer en discussions concernant l'acquisition potentielle par la Partie Réceptrice des droits de développement d'un ou plusieurs portefeuilles de projets photovoltaïques et de stockage d'énergie par batteries (BESS) développés par la Partie Divulgatrice (ci-après le "Projet").
 Dans ce cadre, la Partie Divulgatrice sera amenée à communiquer à la Partie Réceptrice des informations strictement confidentielles et stratégiques.
 
 ARTICLE 1 - DÉFINITION DES INFORMATIONS CONFIDENTIELLES
@@ -1226,7 +1374,7 @@ Sont considérées comme "Informations Confidentielles" toutes les informations,
 Cela inclut expressément, sans s'y limiter :
 - Les listes de projets, fichiers Excel, coordonnées géographiques, parcelles cadastrales et documents d'urbanisme (Déclarations Préalables, Permis de Construire).
 - Les accords fonciers, promesses de bail emphytéotique et conditions financières associées.
-- Les accords de distribution, de partenariat, et les structures de coûts (CAPEX/OPEX) négociés avec des tiers (notamment les constructeurs et équipementiers).
+- Les accords de distribution, de partenariat, et les structures de coûts (CAPEX/OPEX) négociés avec des tiers (notamment les fournisseurs de batteries, constructeurs et équipementiers).
 - L'existence même des discussions entre les Parties.
 
 ARTICLE 2 - OBLIGATIONS DE LA PARTIE RÉCEPTRICE

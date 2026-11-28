@@ -28,13 +28,14 @@ import {
   Sparkles,
   Download,
 } from 'lucide-react';
-import { useInvestorStore } from '@/stores/useInvestorStore';
+import { useInvestorStore, hasInvestorPortfolioAccess } from '@/stores/useInvestorStore';
 import { investorService } from '@/services/investorService';
 import InvestorHeader from './InvestorHeader';
 import OfferModal from './OfferModal';
 import ExclusiveMandateModal from './ExclusiveMandateModal';
 import NdaDocumentModal from './NdaDocumentModal';
 import AdminConsoleView from './AdminConsoleView';
+import DataRoomSection from './DataRoomSection';
 import ErrorBoundary from './ErrorBoundary';
 import { formatThousands, parseThousands, autoBalanceMilestones } from '@/utils/mnaUtils';
 import InvestorSidebar from './InvestorSidebar';
@@ -56,6 +57,7 @@ export default function InvestorDashboard({ defaultToAdmin = false }) {
 
   const {
     currentInvestor,
+    portfolioSettings,
     offers,
     investorAcceptCounter,
     investorRejectCounter,
@@ -66,6 +68,9 @@ export default function InvestorDashboard({ defaultToAdmin = false }) {
   } = useInvestorStore();
 
   const isAdmin = currentInvestor?.email?.trim().toLowerCase() === 'y.barberis@enr-courtage.fr';
+  const canAccessHelios = hasInvestorPortfolioAccess(currentInvestor, 'helios', portfolioSettings);
+  const canAccessFaraday = hasInvestorPortfolioAccess(currentInvestor, 'faraday', portfolioSettings);
+  const [investorDataRoomTab, setInvestorDataRoomTab] = useState('faraday');
 
   // Active view: 'investor' or 'admin' (Admin defaults to 'admin' console)
   const [activeView, setActiveView] = useState(() => {
@@ -155,6 +160,8 @@ export default function InvestorDashboard({ defaultToAdmin = false }) {
 
   const portfolios = useMemo(() => investorService.getPortfolios(), []);
   const heliosPortfolio = portfolios.find((p) => p.id === 'helios');
+  const faradayPortfolio = portfolios.find((p) => p.id === 'faraday');
+  const visiblePortfoliosCount = (canAccessHelios ? 1 : 0) + (canAccessFaraday ? 1 : 0);
 
   // Filter offers for the current investor (or all if admin viewing)
   const myOffers = useMemo(() => {
@@ -358,7 +365,23 @@ export default function InvestorDashboard({ defaultToAdmin = false }) {
                 }`}
               >
                 <Layers className="w-4 h-4" />
-                <span>Portefeuilles en Cession ({portfolios.length})</span>
+                <span>Portefeuilles en Cession ({visiblePortfoliosCount})</span>
+              </button>
+
+              <button
+                onClick={() => {
+                  setInvestorSubTab('dataroom');
+                  if (!canAccessFaraday && canAccessHelios) setInvestorDataRoomTab('helios');
+                  else if (canAccessFaraday) setInvestorDataRoomTab('faraday');
+                }}
+                className={`px-4 py-2 rounded-xl transition-all flex items-center gap-2 cursor-pointer ${
+                  investorSubTab === 'dataroom'
+                    ? 'bg-cyan-600 text-white shadow-xs font-black'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                }`}
+              >
+                <FolderLock className="w-4 h-4" />
+                <span>Data Room ({visiblePortfoliosCount})</span>
               </button>
 
               <button
@@ -390,8 +413,9 @@ export default function InvestorDashboard({ defaultToAdmin = false }) {
             {/* SOUS-VUE A : PORTEFEUILLES DISPONIBLES EN CESSION             */}
             {/* ============================================================= */}
             {investorSubTab === 'portfolios' && (
-              <div className="grid grid-cols-1 max-w-2xl gap-6">
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 {/* CARTE PORTEFEUILLE 1 : PROJET HÉLIOS (SOLAIRE PV 6,24 MWc) */}
+                {canAccessHelios && (
                 <div className="bg-white border border-slate-200 rounded-3xl p-6 sm:p-7 shadow-sm flex flex-col justify-between hover:border-amber-300 transition-all">
                   <div>
                     <div className="flex items-center justify-between gap-2 mb-3">
@@ -473,6 +497,145 @@ export default function InvestorDashboard({ defaultToAdmin = false }) {
                     </button>
                   </div>
                 </div>
+                )}
+
+                {/* CARTE PORTEFEUILLE 2 : PORTEFEUILLE FARADAY (BESS STAND-ALONE 12,0 / 24,0 MW) */}
+                {canAccessFaraday && (
+                <div className="bg-white border border-slate-200 rounded-3xl p-6 sm:p-7 shadow-sm flex flex-col justify-between hover:border-cyan-400 transition-all">
+                  <div>
+                    <div className="flex items-center justify-between gap-2 mb-3">
+                      <span className="px-2.5 py-1 rounded-md text-xs font-black uppercase tracking-wider bg-cyan-50 text-cyan-800 border border-cyan-200">
+                        BESS Stand-Alone • HTA 20 kV
+                      </span>
+                      <span className="text-xs font-bold text-slate-500">
+                        Modèle : <strong className="text-slate-800">Clean Horizon 20 ans</strong>
+                      </span>
+                    </div>
+
+                    <h3 className="text-2xl font-black text-[#0b192c] tracking-tight">
+                      Portefeuille FARADAY — 12,0 / 24,0 MW
+                    </h3>
+                    <p className="text-xs text-slate-600 font-medium mt-1 leading-relaxed">
+                      Grappe de 24 centrales de stockage par batteries autonomes (CESC Mercury 261) en Nouvelle-Aquitaine, modulables de 500 kW à 1 MW par site.
+                    </p>
+
+                    {/* Métriques Faraday */}
+                    <div className="grid grid-cols-3 gap-2.5 my-5">
+                      <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 text-center">
+                        <span className="text-[10px] uppercase tracking-wider font-extrabold text-slate-500 block">
+                          Sites Sécurisés
+                        </span>
+                        <span className="text-lg font-black text-[#0b192c]">24 sites</span>
+                        <span className="text-[10px] font-bold text-slate-400 block">Baux 20 ans</span>
+                      </div>
+                      <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 text-center">
+                        <span className="text-[10px] uppercase tracking-wider font-extrabold text-slate-500 block">
+                          Capacité (2h)
+                        </span>
+                        <span className="text-lg font-black text-cyan-700">25,1 / 50,1 MWh</span>
+                        <span className="text-[10px] font-bold text-slate-400 block">500 kW → 1 MW</span>
+                      </div>
+                      <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 text-center">
+                        <span className="text-[10px] uppercase tracking-wider font-extrabold text-slate-500 block">
+                          TRI & DSCR
+                        </span>
+                        <span className="text-lg font-black text-emerald-700">14,5% – 16,5%</span>
+                        <span className="text-[10px] font-bold text-slate-400 block">DSCR ≥ 1,41x</span>
+                      </div>
+                    </div>
+
+                    {/* Atouts */}
+                    <ul className="text-xs space-y-2 text-slate-600 font-medium border-t border-slate-100 pt-4">
+                      <li className="flex items-center gap-2">
+                        <Check className="w-4 h-4 text-cyan-600 shrink-0" />
+                        <span>Simulateur 500 kW (12 MW • Loyer 2 k€) vs 1 MW (24 MW • Loyer 4 k€)</span>
+                      </li>
+                      <li className="flex items-center gap-2">
+                        <Check className="w-4 h-4 text-cyan-600 shrink-0" />
+                        <span>Montage Pour Compte Tiers (5,50 M€ / 10,51 M€) • Dette Senior 80/20 (12 ans)</span>
+                      </li>
+                      <li className="flex items-center gap-2">
+                        <Check className="w-4 h-4 text-cyan-600 shrink-0" />
+                        <span>Revenus Clean Horizon 4 piliers (Trading, aFRR Cap/Energy, Capacité) + TURPE 7</span>
+                      </li>
+                    </ul>
+                  </div>
+
+                  <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between gap-3">
+                    <button
+                      onClick={() => navigate('/investisseurs/portefeuille/faraday')}
+                      className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-700 hover:to-blue-700 text-white font-bold text-xs transition-colors flex items-center gap-1.5 cursor-pointer shadow-sm"
+                    >
+                      <span>Accès Portefeuille</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+
+                    <button
+                      onClick={() => {
+                        setOfferModalTargetPortfolio('faraday');
+                        setIsOfferModalOpen(true);
+                      }}
+                      className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs shadow-xs transition-all flex items-center gap-1.5 cursor-pointer active:scale-95"
+                    >
+                      <Coins className="w-4 h-4" />
+                      <span>Faire une offre sur Faraday</span>
+                    </button>
+                  </div>
+                </div>
+                )}
+              </div>
+            )}
+
+            {/* ============================================================= */}
+            {/* SOUS-VUE A-BIS : DATA ROOM DÉDIÉE (HÉLIOS & FARADAY)          */}
+            {/* ============================================================= */}
+            {investorSubTab === 'dataroom' && (
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  {canAccessFaraday && (
+                    <button
+                      type="button"
+                      onClick={() => setInvestorDataRoomTab('faraday')}
+                      className={`px-4 py-2.5 rounded-xl text-xs font-black transition flex items-center gap-2 cursor-pointer border ${
+                        investorDataRoomTab === 'faraday'
+                          ? 'bg-cyan-600 text-white border-cyan-600 shadow-sm'
+                          : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                      }`}
+                    >
+                      <Battery className="w-4 h-4" />
+                      <span>Data Room FARADAY (BESS • 24 sites)</span>
+                    </button>
+                  )}
+                  {canAccessHelios && (
+                    <button
+                      type="button"
+                      onClick={() => setInvestorDataRoomTab('helios')}
+                      className={`px-4 py-2.5 rounded-xl text-xs font-black transition flex items-center gap-2 cursor-pointer border ${
+                        investorDataRoomTab === 'helios'
+                          ? 'bg-amber-500 text-slate-950 border-amber-500 shadow-sm'
+                          : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                      }`}
+                    >
+                      <Sun className="w-4 h-4" />
+                      <span>Data Room HÉLIOS (PV • 15 sites)</span>
+                    </button>
+                  )}
+                </div>
+
+                {investorDataRoomTab === 'faraday' && canAccessFaraday && faradayPortfolio && (
+                  <DataRoomSection
+                    portfolio={faradayPortfolio}
+                    investorName={currentInvestor?.name}
+                    investorCompany={currentInvestor?.company}
+                  />
+                )}
+                {investorDataRoomTab === 'helios' && canAccessHelios && heliosPortfolio && (
+                  <DataRoomSection
+                    portfolio={heliosPortfolio}
+                    investorName={currentInvestor?.name}
+                    investorCompany={currentInvestor?.company}
+                  />
+                )}
               </div>
             )}
 

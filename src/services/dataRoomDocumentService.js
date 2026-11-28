@@ -9,7 +9,7 @@ import {
 } from '@/services/dataRoomResolverService';
 import { applyWatermarkToPdf } from '@/services/pdfWatermarkService';
 import { generateFicheProjetPdf } from '@/services/ficheProjetGenerator';
-import { useInvestorStore } from '@/stores/useInvestorStore';
+import { useInvestorStore, resolvePortfolioKey } from '@/stores/useInvestorStore';
 import { getFileDownloadUrl } from '@/lib/firebase';
 import * as XLSX from 'xlsx';
 
@@ -185,13 +185,14 @@ export function resolveRealDocument(file, portfolio) {
   // 4. Fallback STRICTEMENT DÉDIÉ aux Promesses de Bail
   if (isBail) {
     const defaultBail = findPromesseBailForSite(file.site, portfolio?.id);
+    const isFaraday = portfolio?.id === 'faraday' || portfolio?.type === 'BESS';
     return {
-      url: defaultBail ? defaultBail.url : (portfolio?.type === 'PV' || portfolio?.id === 'helios'
-        ? '/documents/dataroom/Promesse_de_bail_CONSOLI_signe.pdf'
-        : '/documents/dataroom/Nouvelle_Promesse_de_bail_batterie_BATIOT_32220_MONGAUSY.pdf'),
-      fileName: defaultBail ? defaultBail.fileName : (portfolio?.type === 'PV' || portfolio?.id === 'helios'
-        ? 'Promesse_de_bail_CONSOLI_signe.pdf'
-        : 'Nouvelle_Promesse_de_bail_batterie_BATIOT_32220_MONGAUSY.pdf'),
+      url: defaultBail ? defaultBail.url : (isFaraday
+        ? '/documents/dataroom/Promesse_de_bail_LABEGUERIE_signe.pdf'
+        : '/documents/dataroom/Promesse_de_bail_CONSOLI_signe.pdf'),
+      fileName: defaultBail ? defaultBail.fileName : (isFaraday
+        ? 'Promesse_de_bail_LABEGUERIE_signe.pdf'
+        : 'Promesse_de_bail_CONSOLI_signe.pdf'),
       isExcel: false,
       isFiche: false,
       isBail: true,
@@ -453,7 +454,7 @@ export async function downloadOrViewDoc(file, portfolio, action = 'download', tr
 export function getDocumentsForSite(site, portfolioId, state) {
   if (!site) return [];
 
-  const pId = String(portfolioId || 'helios').toLowerCase().includes('volta') ? 'volta' : 'helios';
+  const pId = resolvePortfolioKey(portfolioId);
   const isPv = pId === 'helios';
   const siteName = site.name || site.ville || `Projet #${site.id}`;
   const siteCp = site.cp || '';

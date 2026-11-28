@@ -123,16 +123,21 @@ export default function InteractiveMap({
         icon: createMarkerIcon(site, 'cyan', false),
       });
 
+      const is1Mw = Number(site.kw) >= 1000;
       marker.bindPopup(`
-        <div style="font-family: sans-serif; font-size: 12px; color: #0f172a; padding: 4px; min-width: 180px;">
+        <div style="font-family: sans-serif; font-size: 12px; color: #0f172a; padding: 4px; min-width: 210px;">
           <div style="font-weight: 800; color: #0891b2; font-size: 13px;">#${site.id} ${site.name || site.ville} (${site.dept})</div>
-          <div style="font-size: 11px; color: #64748b; margin-top: 2px;">Bailleur : <strong>${site.client || '-'}</strong></div>
+          <div style="font-size: 11px; color: #64748b; margin-top: 2px;">Bailleur : <strong>${site.bailleur || site.client || '-'}</strong></div>
           <div style="margin-top: 6px; display: flex; justify-content: space-between; gap: 8px; font-size: 11px;">
-            <span>Puissance : <strong style="color: #0891b2;">${site.kw || 500} kW</strong></span>
-            <span style="color: #047857; font-weight: 700;">URBA OK</span>
+            <span>Puissance : <strong style="color: #0891b2;">${is1Mw ? '1 MW (1 000 kW)' : `${site.kw || 500} kW`}</strong></span>
+            <span style="color: #047857; font-weight: 700;">${site.statut || 'URBA OK'}</span>
           </div>
           <div style="font-size: 10px; color: #475569; margin-top: 4px;">
-            Architecture : 4 × 125 kW • PdB 20 ans
+            Poste Source : <strong>${site.posteSource || 'HTA 20 kV'}</strong>${site.distHta ? ` (${site.distHta})` : ''}
+          </div>
+          ${site.zoneCre ? `<div style="font-size: 10px; color: #0369a1; margin-top: 2px; font-weight: 600;">CRE 2025-227 : ${site.zoneCre}</div>` : ''}
+          <div style="font-size: 10px; color: #475569; margin-top: 3px;">
+            ${is1Mw ? '8 × 125 kW (2 088 kWh)' : '4 × 125 kW (1 044 kWh)'} • PdB 20 ans
           </div>
         </div>
       `);

@@ -15,7 +15,7 @@ import {
   X,
   Settings,
 } from 'lucide-react';
-import { useInvestorStore, getUnansweredMessagesCount } from '@/stores/useInvestorStore';
+import { useInvestorStore, getUnansweredMessagesCount, hasInvestorPortfolioAccess } from '@/stores/useInvestorStore';
 import { PORTFOLIOS } from '@/data/investorData';
 import EnrCourtageLogo from './EnrCourtageLogo';
 import InvestorSettingsModal from './InvestorSettingsModal';
@@ -34,10 +34,13 @@ export default function InvestorSidebar({
 }) {
   const navigate = useNavigate();
   const location = useLocation();
-  const { currentInvestor, logout, offers, investors, soldSites, deletedSites, customSites, messages } = useInvestorStore();
+  const { currentInvestor, logout, offers, investors, soldSites, deletedSites, customSites, messages, portfolioSettings } = useInvestorStore();
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
 
   const isAdmin = currentInvestor?.email?.trim().toLowerCase() === 'y.barberis@enr-courtage.fr';
+  const canSeeHelios = hasInvestorPortfolioAccess(currentInvestor, 'helios', portfolioSettings);
+  const canSeeFaraday = hasInvestorPortfolioAccess(currentInvestor, 'faraday', portfolioSettings);
+  const activePortfoliosCount = (canSeeHelios ? 1 : 0) + (canSeeFaraday ? 1 : 0);
   const pendingCount = investors.filter((i) => i.status === 'pending').length;
 
   const unansweredMessagesCount = useMemo(() => {
@@ -57,6 +60,22 @@ export default function InvestorSidebar({
       count: active.length,
       powerStr,
       label: `${active.length} site${active.length > 1 ? 's' : ''} toitures`,
+    };
+  }, [soldSites, deletedSites, customSites]);
+
+  const faradayStats = useMemo(() => {
+    const p = PORTFOLIOS.find((x) => x.id === 'faraday');
+    const curSold = soldSites?.faraday || [];
+    const curDel = deletedSites?.faraday || [];
+    const curCust = customSites?.faraday || [];
+    const all = [...(p?.sites || []), ...curCust].filter((s) => !curDel.includes(s.id));
+    const active = all.filter((s) => !curSold.includes(s.id));
+    const baseMw = ((active.length * 500) / 1000).toFixed(1).replace('.', ',');
+    const maxMw = ((active.length * 1000) / 1000).toFixed(1).replace('.', ',');
+    return {
+      count: active.length,
+      powerStr: `${baseMw} / ${maxMw} MW`,
+      label: `${active.length} site${active.length > 1 ? 's' : ''} BESS`,
     };
   }, [soldSites, deletedSites, customSites]);
 
@@ -230,7 +249,7 @@ export default function InvestorSidebar({
                     <FolderLock className="w-4 h-4 text-cyan-400 shrink-0" />
                     <span>Gestion Data Room</span>
                   </div>
-                  <span className="text-[9px] text-cyan-400 font-mono">1 portef.</span>
+                  <span className="text-[9px] text-cyan-400 font-mono">2 portef.</span>
                 </button>
 
                 {/* 4. Gestion Utilisateurs */}
@@ -283,36 +302,66 @@ export default function InvestorSidebar({
                 Portefeuilles en Vente
               </span>
               <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-gray-800 text-gray-300 border border-gray-700">
-                1 actif
+                {activePortfoliosCount} actif{activePortfoliosCount > 1 ? 's' : ''}
               </span>
             </div>
 
             <div className="space-y-1.5">
               {/* Portefeuille HÉLIOS (PV) */}
-              <button
-                onClick={() => handleNavigate('/investisseurs/portefeuille/helios')}
-                className={`w-full text-left p-2.5 rounded-xl transition border cursor-pointer ${
-                  activePage === 'helios'
-                    ? 'bg-amber-500/15 border-amber-500/50 text-white shadow-sm ring-1 ring-amber-500/30'
-                    : 'bg-gray-900/40 border-gray-800/80 text-gray-300 hover:bg-gray-800/60 hover:text-white hover:border-gray-700'
-                }`}
-              >
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center space-x-2">
-                    <div className="w-6 h-6 rounded-lg bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0">
-                      <Sun className="w-3.5 h-3.5" />
+              {canSeeHelios && (
+                <button
+                  onClick={() => handleNavigate('/investisseurs/portefeuille/helios')}
+                  className={`w-full text-left p-2.5 rounded-xl transition border cursor-pointer ${
+                    activePage === 'helios'
+                      ? 'bg-amber-500/15 border-amber-500/50 text-white shadow-sm ring-1 ring-amber-500/30'
+                      : 'bg-gray-900/40 border-gray-800/80 text-gray-300 hover:bg-gray-800/60 hover:text-white hover:border-gray-700'
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center space-x-2">
+                      <div className="w-6 h-6 rounded-lg bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0">
+                        <Sun className="w-3.5 h-3.5" />
+                      </div>
+                      <span className="text-xs font-bold text-white">HÉLIOS (PV)</span>
                     </div>
-                    <span className="text-xs font-bold text-white">HÉLIOS (PV)</span>
+                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-mono">
+                      {heliosStats.powerStr}
+                    </span>
                   </div>
-                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-mono">
-                    {heliosStats.powerStr}
-                  </span>
-                </div>
-                <div className="text-[10px] text-gray-400 pl-8 mt-1 flex items-center justify-between">
-                  <span>{heliosStats.label}</span>
-                  <span className="text-amber-400 font-mono text-[9px]">Consulter →</span>
-                </div>
-              </button>
+                  <div className="text-[10px] text-gray-400 pl-8 mt-1 flex items-center justify-between">
+                    <span>{heliosStats.label}</span>
+                    <span className="text-amber-400 font-mono text-[9px]">Consulter →</span>
+                  </div>
+                </button>
+              )}
+
+              {/* Portefeuille FARADAY (BESS) */}
+              {canSeeFaraday && (
+                <button
+                  onClick={() => handleNavigate('/investisseurs/portefeuille/faraday')}
+                  className={`w-full text-left p-2.5 rounded-xl transition border cursor-pointer ${
+                    activePage === 'faraday'
+                      ? 'bg-cyan-500/15 border-cyan-500/50 text-white shadow-sm ring-1 ring-cyan-500/30'
+                      : 'bg-gray-900/40 border-gray-800/80 text-gray-300 hover:bg-gray-800/60 hover:text-white hover:border-gray-700'
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center space-x-2">
+                      <div className="w-6 h-6 rounded-lg bg-cyan-500/20 text-cyan-400 flex items-center justify-center shrink-0">
+                        <Battery className="w-3.5 h-3.5" />
+                      </div>
+                      <span className="text-xs font-bold text-white">FARADAY (BESS)</span>
+                    </div>
+                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 font-mono">
+                      {faradayStats.powerStr}
+                    </span>
+                  </div>
+                  <div className="text-[10px] text-gray-400 pl-8 mt-1 flex items-center justify-between">
+                    <span>{faradayStats.label}</span>
+                    <span className="text-cyan-400 font-mono text-[9px]">Consulter →</span>
+                  </div>
+                </button>
+              )}
             </div>
           </div>
 

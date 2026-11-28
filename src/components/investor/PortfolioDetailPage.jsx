@@ -42,7 +42,8 @@ import {
   Line,
   ComposedChart,
 } from 'recharts';
-import { useInvestorStore } from '@/stores/useInvestorStore';
+import { useInvestorStore, resolvePortfolioKey, hasInvestorPortfolioAccess } from '@/stores/useInvestorStore';
+import { computeFaradayModel } from '@/utils/faradayFinanceEngine';
 import Bess24hInteractiveTimeline from './Bess24hInteractiveTimeline';
 import { investorService } from '@/services/investorService';
 import InvestorHeader from './InvestorHeader';
@@ -82,9 +83,20 @@ const fmtEur = (v) => {
 export default function PortfolioDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { currentInvestor, soldSites, deletedSites, customSites, modifiedSites = { helios: {}, volta: {} } } = useInvestorStore();
+  const {
+    currentInvestor,
+    portfolioSettings,
+    soldSites,
+    deletedSites,
+    customSites,
+    modifiedSites = { helios: {}, faraday: {}, volta: {} },
+  } = useInvestorStore();
 
   const portfolio = useMemo(() => investorService.getPortfolioById(id), [id]);
+  const hasAccess = useMemo(
+    () => hasInvestorPortfolioAccess(currentInvestor, id, portfolioSettings),
+    [currentInvestor, id, portfolioSettings]
+  );
 
   React.useEffect(() => {
     if (!portfolio || id === 'volta') {
@@ -97,9 +109,11 @@ export default function PortfolioDetailPage() {
   const [isNdaModalOpen, setIsNdaModalOpen] = useState(false);
   const [isContactModalOpen, setIsContactModalOpen] = useState(false);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
+  const [faradayPowerKw, setFaradayPowerKw] = useState(500); // 500 kW | 1000 kW (1 MW)
 
   const isPv = portfolio?.type === 'PV';
-  const portfolioKey = isPv ? 'helios' : 'volta';
+  const isFaraday = portfolio?.id === 'faraday' || (!isPv && id === 'faraday');
+  const portfolioKey = resolvePortfolioKey(id || portfolio?.id);
   const teaser = portfolio?.teaserData || {};
 
   const currentSold = soldSites?.[portfolioKey] || [];
@@ -129,6 +143,55 @@ export default function PortfolioDetailPage() {
     return allSitesCombined.filter((s) => !currentSold.includes(Number(s.id)) && !s.isSold);
   }, [allSitesCombined, currentSold]);
 
+  // Modèle financier Clean Horizon temps réel pour FARADAY (500 kW vs 1 MW • Pour Compte Tiers • Dette Senior 80/20)
+  const faradayModel = useMemo(() => {
+    if (!isFaraday) return null;
+    const fSet = portfolioSettings?.faraday || {};
+    const overrides = {
+      capexUnit: faradayPowerKw === 1000 ? (fSet.capex1MW ?? 438000) : (fSet.capex500kW ?? 229000),
+      loyerAn1Unit: faradayPowerKw === 1000 ? (fSet.loyer1MW ?? 4000) : (fSet.loyer500kW ?? 2000),
+      debtSharePct: fSet.debtSharePct ?? 80,
+      loanYears: fSet.loanYears ?? 12,
+      allInRatePct: fSet.allInRatePct ?? 4.30,
+    };
+    return computeFaradayModel({
+      powerKw: faradayPowerKw,
+      nbSites: Math.max(1, activeAvailableSites.length || 24),
+      overrides,
+    });
+  }, [isFaraday, faradayPowerKw, activeAvailableSites.length, portfolioSettings]);
+
+  // Enrichissement dynamique des sites FARADAY selon le choix 500 kW vs 1 MW
+  const displaySites = useMemo(() => {
+    if (!isFaraday || !faradayModel) return activeAvailableSites;
+    const fmtNum = (n) => `${new Intl.NumberFormat('fr-FR').format(Math.round(n))} €`;
+    return activeAvailableSites.map((s) => ({
+      ...s,
+      kw: faradayModel.powerKw,
+      kwh: faradayModel.capacityKwh,
+      loyer: faradayModel.loyerAn1Unit,
+      capexUnit: faradayModel.capexUnit,
+      ebitda: fmtNum(faradayModel.ebitdaUnitAn1),
+      payback: `${faradayModel.paybackActualise.toFixed(1).replace('.', ',')} ans`,
+      type: `BESS ${faradayModel.nbArmoires}×125 kW • HTA 20 kV`,
+    }));
+  }, [isFaraday, faradayModel, activeAvailableSites]);
+
+  const tableSites = useMemo(() => {
+    if (!isFaraday || !faradayModel) return portfolio?.sites || [];
+    const fmtNum = (n) => `${new Intl.NumberFormat('fr-FR').format(Math.round(n))} €`;
+    return (portfolio?.sites || []).map((s) => ({
+      ...s,
+      kw: faradayModel.powerKw,
+      kwh: faradayModel.capacityKwh,
+      loyer: faradayModel.loyerAn1Unit,
+      capexUnit: faradayModel.capexUnit,
+      ebitda: fmtNum(faradayModel.ebitdaUnitAn1),
+      payback: `${faradayModel.paybackActualise.toFixed(1).replace('.', ',')} ans`,
+      type: `BESS ${faradayModel.nbArmoires}×125 kW • HTA 20 kV`,
+    }));
+  }, [isFaraday, faradayModel, portfolio?.sites]);
+
   const displaySitesCount = activeAvailableSites.length;
   const totalStations = useMemo(() => {
     return activeAvailableSites.reduce((sum, s) => sum + (Number(s.stationsCount) || 1), 0);
@@ -143,21 +206,25 @@ export default function PortfolioDetailPage() {
       const formatted = `${(activePowerKwc / 1000).toFixed(2).replace('.', ',')} MWc`;
       const sub = `(${activeAvailableSites.length} projets / 15 centrales)`;
       return { displayPower: formatted, displayPowerSub: sub, powerRatio: ratio };
+    } else if (isFaraday && faradayModel) {
+      const formatted = `${faradayModel.totalPowerMw.toFixed(1).replace('.', ',')} MW`;
+      const capStr = `${faradayModel.totalCapacityMwh.toFixed(2).replace('.', ',')} MWh`;
+      const sub = `${displaySitesCount} sites sécurisés • ${capStr} (${faradayPowerKw === 1000 ? '1 MW' : '500 kW'}/site)`;
+      return { displayPower: formatted, displayPowerSub: sub, powerRatio: 1 };
     } else {
-      const basePowerKw = 14500; // 14.50 MW
+      const basePowerKw = 14500;
       const activePowerKw = activeAvailableSites.reduce((sum, s) => sum + (Number(s.kw) || 500), 0);
       const ratio = basePowerKw > 0 ? (activePowerKw / basePowerKw) : 1;
       const formatted = `${(activePowerKw / 1000).toFixed(2).replace('.', ',')} MW`;
-      const totalStations = activeAvailableSites.reduce((sum, s) => sum + (Number(s.stationsCount) || 1), 0);
       const sub = `${totalStations} stations BESS (${activeAvailableSites.length} projets)`;
       return { displayPower: formatted, displayPowerSub: sub, powerRatio: ratio };
     }
-  }, [isPv, activeAvailableSites]);
+  }, [isPv, isFaraday, faradayModel, faradayPowerKw, activeAvailableSites, displaySitesCount, totalStations]);
 
   // Dynamic Financial KPIs
   const dynamicFinancialKpis = useMemo(() => {
-    if (!teaser.financialKpis) return [];
     if (isPv) {
+      if (!teaser.financialKpis) return [];
       const caVal = Math.round(569527 * powerRatio);
       const ebitdaVal = Math.round(498650 * powerRatio);
       const capexVal = Math.round(3698035 * powerRatio);
@@ -169,21 +236,56 @@ export default function PortfolioDetailPage() {
         { label: 'EBITDA NET AN 1', value: `${new Intl.NumberFormat('fr-FR').format(ebitdaVal)} €`, sub: 'Marge opérationnelle ~88%', detail: 'OPEX An 1 : -70 977 € (DSCR 1.72x)', color: 'emerald' },
         { label: 'CAPEX TOTAL', value: fmtEur(capexVal), sub: `${new Intl.NumberFormat('fr-FR').format(capexVal)} € clé en main`, detail: `~593 €/kWc raccordé (${displaySitesCount} sites)`, color: 'amber' },
       ];
-    } else {
-      const caVal = Math.round(2701952 * powerRatio);
-      const ebitdaVal = Math.round(1624851 * powerRatio);
-      const capexVal = Math.round(8400000 * powerRatio);
-      const turpeVal = Math.round(411307 * powerRatio);
+    } else if (isFaraday && faradayModel) {
+      const m = faradayModel;
+      const fmtInt = (n) => new Intl.NumberFormat('fr-FR').format(Math.round(n));
       return [
-        { label: 'TRI PROJET / EQUITY', value: '20,5% / 37,4%', sub: 'TRI Projet 20,5% • Equity 37,4%', detail: 'Bancabilité élevée (Dette 12 ans 4.30%)', color: 'cyan' },
-        { label: 'PAYBACK NET', value: '5,0 ans', sub: 'Sur Fonds Propres : 2,2 ans', detail: 'Retour rapide sur investissement', color: 'emerald' },
-        { label: 'EBITDA NET AN 1', value: fmtEur(ebitdaVal), sub: `Consolidé ${displaySitesCount === 26 ? 29 : displaySitesCount} stations`, detail: `${new Intl.NumberFormat('fr-FR').format(ebitdaVal)} € après loyer & maintenance`, color: 'white' },
-        { label: 'BANCABILITÉ DSCR', value: '1,91x', sub: 'Service dette : 910 519 €/an', detail: 'Ratio couverture dette senior > 1.5x requis', color: 'white' },
-        { label: 'GAIN TURPE 7', value: `+${new Intl.NumberFormat('fr-FR').format(turpeVal)} €`, sub: 'Délibéré CRE 2025-227', detail: 'Exonération >80% soutirage/injection', color: 'emerald' },
-        { label: 'CA BRUT AN 1', value: fmtEur(caVal), sub: `${new Intl.NumberFormat('fr-FR').format(caVal)} € (2 cycles/j)`, detail: `Consolidé ${displaySitesCount === 26 ? 29 : displaySitesCount} stations BESS (14.50 MW)`, color: 'cyan' },
+        {
+          label: 'TRI PROJET / EQUITY',
+          value: `${m.triProjet.toFixed(1).replace('.', ',')}% / ${m.triEquity.toFixed(1).replace('.', ',')}%`,
+          sub: `Payback actualisé : ${m.paybackActualise.toFixed(1).replace('.', ',')} ans`,
+          detail: `Horizon 20 ans • Dette ${m.debtSharePct}% / FP ${100 - m.debtSharePct}%`,
+          color: 'cyan',
+        },
+        {
+          label: 'PUISSANCE & STOCKAGE',
+          value: `${m.totalPowerMw.toFixed(1).replace('.', ',')} MW`,
+          sub: `${m.totalCapacityMwh.toFixed(2).replace('.', ',')} MWh (${m.nbSites} sites)`,
+          detail: `${m.nbArmoires} armoires × 125 kW / site (2h)`,
+          color: 'blue',
+        },
+        {
+          label: 'CA BRUT / CORRIGÉ AN 1',
+          value: fmtEur(m.caCorrigeAn1),
+          sub: `Brut : ${fmtEur(m.caBrutAn1)}`,
+          detail: 'Clean Horizon Central (88% × 98%)',
+          color: 'indigo',
+        },
+        {
+          label: 'EBITDA NET AN 1',
+          value: fmtEur(m.ebitdaAn1),
+          sub: `Marge opérationnelle : ${m.margeEbitdaAn1.toFixed(1).replace('.', ',')}%`,
+          detail: `Loyer ${fmtInt(m.loyerAn1Total)} €/an + TURPE 7 + Agrég. 12%`,
+          color: 'emerald',
+        },
+        {
+          label: 'CAPEX TOTAL (TIERS)',
+          value: fmtEur(m.capexTotal),
+          sub: `${fmtInt(m.capexUnit)} € / site clé en main`,
+          detail: `Dette ${fmtEur(m.detteInitiale)} • FP ${fmtEur(m.fondsPropres)}`,
+          color: 'teal',
+        },
+        {
+          label: 'DSCR MIN / MOYEN',
+          value: `${m.dscrMin.toFixed(2).replace('.', ',')}x / ${m.dscrMoyen.toFixed(2).replace('.', ',')}x`,
+          sub: m.isBankCompliant ? '✓ Conforme prêteur (≥ 1,20x)' : 'Attention (< 1,20x)',
+          detail: `Prêt ${m.loanYears} ans @ ${m.allInRatePct.toFixed(2).replace('.', ',')}% (Post-prêt ${m.postLoanYears} ans)`,
+          color: 'purple',
+        },
       ];
     }
-  }, [teaser.financialKpis, isPv, powerRatio, displaySitesCount]);
+    return [];
+  }, [teaser.financialKpis, isPv, isFaraday, faradayModel, powerRatio, displaySitesCount]);
 
   // Dynamic Revenue Architecture
   const dynamicRevenueArchitecture = useMemo(() => {
@@ -201,23 +303,45 @@ export default function PortfolioDetailPage() {
           },
         ],
       };
-    } else {
-      const totalCa = Math.round(2701952 * powerRatio);
-      const fcrVal = Math.round(1584144 * powerRatio);
-      const spotVal = Math.round(884065 * powerRatio);
-      const mdcVal = Math.round(253750 * powerRatio);
+    } else if (isFaraday && faradayModel) {
+      const m = faradayModel;
+      const fmtInt = (n) => `${new Intl.NumberFormat('fr-FR').format(Math.round(n))} €`;
       return {
-        total: '2,70 M€',
-        totalLabel: 'CA annuel brut consolidé / an',
-        cycleLabel: '2 cycles/jour (30.28 MWh)',
-        sources: [
-          { name: '1. Réserve Primaire 50 Hz (FCR) & PICASSO (aFRR)', value: `${new Intl.NumberFormat('fr-FR').format(fcrVal)} €`, pct: '58.7%', color: '#06b6d4' },
-          { name: '2. Arbitrage Spot EPEX (Day-Ahead & Intraday - 2 cycles/jour)', value: `${new Intl.NumberFormat('fr-FR').format(spotVal)} €`, pct: '31.8%', color: '#22d3ee' },
-          { name: '3. Marché de Capacité RTE (Pointes Hiver PP2, derating 0.5)', value: `${new Intl.NumberFormat('fr-FR').format(mdcVal)} €`, pct: '9.5%', color: '#67e8f9' },
-        ],
+        total: fmtEur(m.caBrutAn1),
+        totalLabel: `CA brut Clean Horizon An 1 (Corrigé : ${fmtEur(m.caCorrigeAn1)})`,
+        cycleLabel: `Clean Horizon Central • 1 cycle/j • ${m.totalCapacityMwh.toFixed(2).replace('.', ',')} MWh`,
+        sources: m.pillarsAn1.map((p) => ({
+          name: p.name,
+          value: fmtInt(p.value),
+          pct: `${p.pct} (An 1) • ${p.pct20y} (moy. 20 ans)`,
+          color: p.color,
+        })),
       };
     }
-  }, [isPv, powerRatio]);
+    return null;
+  }, [isPv, isFaraday, faradayModel, powerRatio]);
+
+  // Dynamic Station Specs
+  const dynamicStationSpecs = useMemo(() => {
+    if (isPv) return teaser.stationSpecs || [];
+    if (isFaraday && faradayModel) {
+      const m = faradayModel;
+      const fmtInt = (n) => new Intl.NumberFormat('fr-FR').format(Math.round(n));
+      return [
+        { label: 'Typologie & Raccordement', value: `BESS Stand-Alone • ${m.raccordement}` },
+        { label: 'Nombre de sites sécurisés', value: `${m.nbSites} sites (Grand Sud-Ouest / Nouvelle-Aquitaine)` },
+        { label: 'Puissance unitaire / globale', value: `${m.powerKw === 1000 ? '1 MW (1 000 kW)' : '500 kW'} / site → ${m.totalPowerMw.toFixed(1).replace('.', ',')} MW` },
+        { label: 'Capacité stockage (2h)', value: `${fmtInt(m.capacityKwh)} kWh / site → ${m.totalCapacityMwh.toFixed(2).replace('.', ',')} MWh` },
+        { label: 'Architecture matérielle', value: m.architecture },
+        { label: 'Loyer foncier bailleur (20 ans)', value: `${fmtInt(m.loyerAn1Unit)} €/an/site (${fmtInt(m.loyerAn1Total)} €/an An 1, +1,5%/an)` },
+        { label: 'Montage CAPEX (Pour Compte Tiers)', value: `${fmtInt(m.capexUnit)} €/site (${fmtEur(m.capexTotal)} consolidé)` },
+        { label: 'Financement Dette Senior', value: `${m.debtSharePct}% Dette (${fmtEur(m.detteInitiale)}) • ${m.loanYears} ans @ ${m.allInRatePct.toFixed(2).replace('.', ',')}%` },
+        { label: 'Hypothèses Clean Horizon', value: '1 cycle/j • Rend. 88% • Dispo 98% • Dégr. 1,37%/an • Agrég. 12%' },
+        { label: 'Régime Réseau TURPE 7', value: `Bonus Stockage CRE 2025-227 (Gain +${fmtInt(m.turpeGainAn1)} €/an)` },
+      ];
+    }
+    return teaser.stationSpecs || [];
+  }, [isPv, isFaraday, faradayModel, teaser.stationSpecs]);
 
   // Selection handlers
   const handleToggleSiteSelect = (siteId) => {
@@ -239,38 +363,58 @@ export default function PortfolioDetailPage() {
     }));
   }, [dynamicRevenueArchitecture]);
 
-  // Dynamic TURPE 7 Comparison (BESS)
+  // Dynamic TURPE 7 Comparison (BESS FARADAY)
   const dynamicTurpeComparison = useMemo(() => {
-    if (isPv || !teaser.turpeComparison) return null;
-    const gainConsol = Math.round(411307 * powerRatio);
-    const oldTot = Math.round(652434 * powerRatio);
-    const newTot = Math.round(241127 * powerRatio);
-    return {
-      rows: [
-        { component: 'Composante Soutirage brut (CS)', oldRegime: "Même si sur 10,7% de l'énergie chargée", newRegime: 'Exonération totale sur 80% et spécial', gain: `+${new Intl.NumberFormat('fr-FR').format(Math.round(226776 * powerRatio))} € / an` },
-        { component: 'Composante Prix de Puissance (CS Pss)', oldRegime: 'Tarification longue durée analogie', newRegime: 'HTN+Courrier du batteur (15,20 €/MWh)', gain: `+${new Intl.NumberFormat('fr-FR').format(Math.round(56437 * powerRatio))} € / an` },
-        { component: 'Pertes Réseau Non Récupérables', oldRegime: 'Double taxation si même maille régional', newRegime: 'Strictement limitée au 1,5% des pertes', gain: `+${new Intl.NumberFormat('fr-FR').format(Math.round(83913 * powerRatio))} € / an` },
-        { component: 'Composante Gestion & Comptage (CG/CC)', oldRegime: 'Forfaits conventionnels', newRegime: 'Comptage + quadrants inté-relevé directe (0,14 €/an)', gain: `+${new Intl.NumberFormat('fr-FR').format(Math.round(44181 * powerRatio))} € / an` },
-      ],
-      total: {
-        label: 'TOTAL FACTURE ANNUELLE RÉSEAU',
-        oldTotal: `${new Intl.NumberFormat('fr-FR').format(oldTot)} € / an`,
-        newTotal: `${new Intl.NumberFormat('fr-FR').format(newTot)} € / an (-63%)`,
-        gain: `+${new Intl.NumberFormat('fr-FR').format(gainConsol)} € / an`,
-      },
-      consolidatedGain: `Gain Consolidé : +${new Intl.NumberFormat('fr-FR').format(gainConsol)} € / an net`,
-    };
-  }, [isPv, teaser.turpeComparison, powerRatio]);
+    if (isPv) return null;
+    if (isFaraday && faradayModel) {
+      const m = faradayModel;
+      const fmtInt = (n) => new Intl.NumberFormat('fr-FR').format(Math.round(n));
+      const reductionPct = Math.round((m.turpeGainAn1 / m.turpeSansBonusTotal) * 100);
+      return {
+        rows: [
+          {
+            component: 'Composante Soutirage (CS) — Énergie réinjectée',
+            oldRegime: 'Facturation pleine sur 100 % des flux soutirés',
+            newRegime: 'Exonération CRE 2025-227 sur énergie restituée (pertes 12 % seules taxées)',
+            gain: `+${fmtInt(m.turpeGainAn1 * 0.62)} € / an`,
+          },
+          {
+            component: 'Bonus Stockage Zones Signal-Prix HTA (CRE 2025-227)',
+            oldRegime: 'Tarification HTA1 uniforme sans signal-prix',
+            newRegime: 'Abattement poche soutirage/injection (21/24 sites en zone bonus)',
+            gain: `+${fmtInt(m.turpeGainAn1 * 0.38)} € / an`,
+          },
+        ],
+        total: {
+          label: `TOTAL FACTURE TURPE 7 (${m.nbSites} SITES • ${m.powerKw === 1000 ? '1 MW' : '500 kW'})`,
+          oldTotal: `${fmtInt(m.turpeSansBonusTotal)} € / an`,
+          newTotal: `${fmtInt(m.turpeAn1Total)} € / an (-${reductionPct}%)`,
+          gain: `+${fmtInt(m.turpeGainAn1)} € / an`,
+        },
+        consolidatedGain: `Gain TURPE 7 Consolidé : +${fmtInt(m.turpeGainAn1)} € / an net`,
+      };
+    }
+    return null;
+  }, [isPv, isFaraday, faradayModel]);
 
   // Dynamic Financial Projection (20 years)
   const dynamicFinancialProjection = useMemo(() => {
+    if (isFaraday && faradayModel) {
+      return faradayModel.rows.map((r) => ({
+        year: r.year,
+        ca: r.ca,
+        ebitda: r.ebitda,
+        cashflow: r.cashflow,
+        dette: r.dette,
+      }));
+    }
     return (teaser.financialProjection || []).map((row) => ({
       year: row.year,
       ca: Math.round(row.ca * powerRatio),
       ebitda: Math.round(row.ebitda * powerRatio),
       cashflow: Math.round(row.cashflow * powerRatio),
     }));
-  }, [teaser.financialProjection, powerRatio]);
+  }, [isFaraday, faradayModel, teaser.financialProjection, powerRatio]);
 
   // Dynamic Cumulative KPIs
   const dynamicCumulativeKpis = useMemo(() => {
@@ -280,14 +424,28 @@ export default function PortfolioDetailPage() {
         { label: 'EBITDA NET CUMULÉ 20 ANS', value: fmtEur(9470000 * powerRatio), sub: 'Marge opérationnelle ~82% avec MRA' },
         { label: 'TRÉSORERIE NETTE CUMULÉE 20 ANS', value: fmtEur(3350000 * powerRatio), sub: 'Post service dette senior (3,35 M€)' },
       ];
-    } else {
+    } else if (isFaraday && faradayModel) {
+      const t = faradayModel.totals20y;
       return [
-        { label: 'CA CUMULÉ 15 ANS', value: fmtEur(47540000 * powerRatio), sub: 'Chronique 15 ans (2 cycles/jour)' },
-        { label: 'EBITDA NET CUMULÉ 15 ANS', value: fmtEur(28410000 * powerRatio), sub: 'Marge opérationnelle ~60% consolidée' },
-        { label: 'CASH-FLOW NET POST-DETTE 15 ANS', value: fmtEur(16730000 * powerRatio), sub: 'Trésorerie nette disponible investisseur' },
+        {
+          label: 'REVENUS CORRIGÉS CUMULÉS (20 ANS)',
+          value: fmtEur(t.caCorrige),
+          sub: `Clean Horizon Central (2027-2046 • ${faradayModel.powerKw === 1000 ? '1 MW' : '500 kW'}/site)`,
+        },
+        {
+          label: 'EBITDA NET CUMULÉ (20 ANS)',
+          value: fmtEur(t.ebitda),
+          sub: `Marge moyenne ${(t.ebitda / Math.max(1, t.caCorrige) * 100).toFixed(1).replace('.', ',')}% après loyers, TURPE 7 & OPEX`,
+        },
+        {
+          label: 'CASH-FLOW NET CUMULÉ (20 ANS)',
+          value: fmtEur(t.cashflow),
+          sub: `Dont ${fmtEur(t.tresoreriePostPret)} générés sur les ${faradayModel.postLoanYears} ans post-prêt`,
+        },
       ];
     }
-  }, [isPv, powerRatio]);
+    return [];
+  }, [isPv, isFaraday, faradayModel, powerRatio]);
 
   // Differentiated borders and backgrounds for KPI cards
   const kpiCardStyles = [
@@ -321,11 +479,31 @@ export default function PortfolioDetailPage() {
     );
   }
 
+  if (!hasAccess) {
+    return (
+      <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col items-center justify-center p-6 space-y-4 text-center">
+        <div className="w-14 h-14 rounded-2xl bg-amber-100 border border-amber-200 flex items-center justify-center text-amber-700">
+          <Lock className="w-7 h-7" />
+        </div>
+        <h2 className="text-2xl font-black text-[#0b192c]">Accès restreint à ce portefeuille</h2>
+        <p className="text-xs text-slate-600 max-w-md">
+          Votre compte investisseur n&apos;est actuellement pas habilité à consulter le portefeuille <strong>{portfolio.name}</strong>. Contactez Yann BARBERIS pour activer vos droits d&apos;accès.
+        </p>
+        <button
+          onClick={() => navigate('/investisseurs/dashboard')}
+          className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-xs cursor-pointer"
+        >
+          Retour au tableau de bord
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex selection:bg-blue-600 selection:text-white">
       {/* Vertical Sidebar */}
       <InvestorSidebar
-        activePage={id === 'volta' ? 'volta' : 'helios'}
+        activePage={isPv ? 'helios' : 'faraday'}
         onOpenCreateOffer={() => setIsOfferModalOpen(true)}
         onOpenNda={() => setIsNdaModalOpen(true)}
         onOpenContact={() => setIsContactModalOpen(true)}
@@ -354,10 +532,18 @@ export default function PortfolioDetailPage() {
               {/* Left: Title, Description & Action Button */}
               <div className="space-y-6 max-w-2xl flex flex-col justify-between">
                 <div className="space-y-4">
+                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest border shadow-2xs bg-slate-50 text-slate-700 border-slate-200">
+                    {isPv ? (
+                      <Sun className="w-3.5 h-3.5 text-amber-500" />
+                    ) : (
+                      <Battery className="w-3.5 h-3.5 text-cyan-600" />
+                    )}
+                    <span>ENR COURTAGE M&A • PORTEFEUILLE CONSOLIDÉ {isPv ? 'PV' : 'BESS'}</span>
+                  </div>
                   <h1 className="text-3xl sm:text-5xl font-black text-[#0b192c] tracking-tight">
                     PORTEFEUILLE{' '}
-                    <span className={isPv ? 'text-amber-600' : 'text-blue-700'}>
-                      {isPv ? 'HÉLIOS' : 'VOLTA'}
+                    <span className={isPv ? 'text-amber-600' : 'text-cyan-600'}>
+                      {isPv ? 'HÉLIOS' : 'FARADAY'}
                     </span>
                   </h1>
                   <p className="text-slate-600 text-sm leading-relaxed font-medium">
@@ -377,21 +563,21 @@ export default function PortfolioDetailPage() {
                     className={`px-5 py-3 rounded-2xl font-black text-xs uppercase tracking-wider transition flex items-center gap-2 cursor-pointer shadow-md active:scale-95 text-white ${
                       isPv
                         ? 'bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-700 hover:to-orange-700 shadow-amber-600/20'
-                        : 'bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 shadow-blue-600/20'
+                        : 'bg-gradient-to-r from-cyan-600 via-blue-600 to-indigo-600 hover:from-cyan-700 hover:to-indigo-700 shadow-blue-600/20'
                     }`}
                   >
                     <Coins className="w-4 h-4" />
-                    <span>+ Déposer une offre d'Acquisition</span>
+                    <span>+ Déposer une offre d&apos;Acquisition</span>
                   </button>
                 </div>
               </div>
 
-              {/* Right: Volume Consolidé Gradient Card + CTAs + Print Button */}
-              <div className="w-full lg:w-auto min-w-[280px]">
+              {/* Right: Volume Consolidé Gradient Card + CTAs */}
+              <div className="w-full lg:w-auto min-w-[290px]">
                 <div className={`rounded-3xl p-6 sm:p-7 shadow-lg space-y-4 text-white ${
                   isPv
                     ? 'bg-gradient-to-br from-amber-600 via-orange-600 to-amber-700 shadow-amber-500/20'
-                    : 'bg-gradient-to-br from-blue-700 via-indigo-700 to-cyan-700 shadow-blue-500/20'
+                    : 'bg-gradient-to-br from-blue-700 via-indigo-700 to-cyan-600 shadow-blue-500/20'
                 }`}>
                   <div className="text-center">
                     <div className="text-[11px] text-white/85 uppercase tracking-wider font-extrabold">
@@ -409,7 +595,7 @@ export default function PortfolioDetailPage() {
                     href="#sites"
                     className="block w-full text-center py-2.5 rounded-xl bg-white hover:bg-slate-100 text-slate-900 font-black text-xs uppercase tracking-wider transition shadow-xs"
                   >
-                    Consulter les {isPv ? `${displaySitesCount} Centrales` : `${displaySitesCount} Projets (${totalStations} Stations)`}
+                    Consulter les {isPv ? `${displaySitesCount} Centrales` : `${displaySitesCount} Sites`}
                   </a>
                   <a
                     href="#carte"
@@ -421,6 +607,104 @@ export default function PortfolioDetailPage() {
               </div>
             </div>
           </section>
+
+          {/* ============================================================= */}
+          {/* SECTION 1b — SÉLECTEUR INTERACTIF 500 kW vs 1 MW (FARADAY)    */}
+          {/* ============================================================= */}
+          {isFaraday && faradayModel && (
+            <section className="bg-gradient-to-r from-slate-900 via-[#0b192c] to-indigo-950 border-b border-slate-800 px-4 sm:px-12 py-6">
+              <div className="max-w-7xl mx-auto space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-9 h-9 rounded-xl bg-cyan-500/20 border border-cyan-400/30 flex items-center justify-center text-cyan-300">
+                      <SlidersHorizontal className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <div className="text-[10px] font-black uppercase tracking-widest text-cyan-300">
+                        SIMULATION DYNAMIQUE DE PUISSANCE • POUR COMPTE TIERS • DETTE SENIOR 80/20
+                      </div>
+                      <h2 className="text-sm sm:text-base font-black text-white">
+                        Choisissez la configuration unitaire par site (recalcul instantané du Business Plan Clean Horizon 20 ans)
+                      </h2>
+                    </div>
+                  </div>
+                  <span className="text-[11px] font-bold px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
+                    Modèle Clean Horizon • Scénario Central 2027-2046
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                  <button
+                    type="button"
+                    onClick={() => setFaradayPowerKw(500)}
+                    className={`text-left p-4 rounded-2xl border-2 transition-all cursor-pointer flex items-start justify-between gap-3 ${
+                      faradayPowerKw === 500
+                        ? 'bg-cyan-500/15 border-cyan-400 shadow-lg shadow-cyan-500/15 ring-2 ring-cyan-400/30'
+                        : 'bg-white/5 border-white/10 hover:bg-white/10 hover:border-white/25'
+                    }`}
+                  >
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <span className={`px-2 py-0.5 rounded-md text-[10px] font-black uppercase ${
+                          faradayPowerKw === 500 ? 'bg-cyan-400 text-slate-950' : 'bg-white/10 text-slate-300'
+                        }`}>
+                          Option A — Base
+                        </span>
+                        <span className="text-sm sm:text-base font-black text-white">
+                          Configuration 500 kW / site
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-300 font-medium">
+                        12,0 MW total • 25,06 MWh (4 armoires CESC / site) • Loyer 2 000 €/an/site (48 k€/an)
+                      </p>
+                      <p className="text-[11px] text-cyan-300 font-bold">
+                        CAPEX Compte Tiers : {new Intl.NumberFormat('fr-FR').format(portfolioSettings?.faraday?.capex500kW ?? 229000)} €/site (5,50 M€ consolidé)
+                      </p>
+                    </div>
+                    <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 mt-1 ${
+                      faradayPowerKw === 500 ? 'border-cyan-400 bg-cyan-400 text-slate-950' : 'border-slate-500'
+                    }`}>
+                      {faradayPowerKw === 500 && <CheckCircle2 className="w-3.5 h-3.5" />}
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setFaradayPowerKw(1000)}
+                    className={`text-left p-4 rounded-2xl border-2 transition-all cursor-pointer flex items-start justify-between gap-3 ${
+                      faradayPowerKw === 1000
+                        ? 'bg-indigo-500/20 border-indigo-400 shadow-lg shadow-indigo-500/20 ring-2 ring-indigo-400/30'
+                        : 'bg-white/5 border-white/10 hover:bg-white/10 hover:border-white/25'
+                    }`}
+                  >
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <span className={`px-2 py-0.5 rounded-md text-[10px] font-black uppercase ${
+                          faradayPowerKw === 1000 ? 'bg-indigo-400 text-slate-950' : 'bg-white/10 text-slate-300'
+                        }`}>
+                          Option B — Augmentée
+                        </span>
+                        <span className="text-sm sm:text-base font-black text-white">
+                          Configuration 1 MW / site
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-300 font-medium">
+                        24,0 MW total • 50,11 MWh (8 armoires CESC / site) • Loyer 4 000 €/an/site (96 k€/an)
+                      </p>
+                      <p className="text-[11px] text-indigo-300 font-bold">
+                        CAPEX Compte Tiers : {new Intl.NumberFormat('fr-FR').format(portfolioSettings?.faraday?.capex1MW ?? 438000)} €/site (10,51 M€ consolidé)
+                      </p>
+                    </div>
+                    <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 mt-1 ${
+                      faradayPowerKw === 1000 ? 'border-indigo-400 bg-indigo-400 text-slate-950' : 'border-slate-500'
+                    }`}>
+                      {faradayPowerKw === 1000 && <CheckCircle2 className="w-3.5 h-3.5" />}
+                    </div>
+                  </button>
+                </div>
+              </div>
+            </section>
+          )}
 
           {/* ============================================================= */}
           {/* SECTION 2 — KPIs FINANCIERS                                   */}
@@ -439,7 +723,9 @@ export default function PortfolioDetailPage() {
                   </div>
                   <div className="hidden sm:flex items-center gap-2 text-xs text-slate-500 font-medium">
                     <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 shadow-2xs">
-                      {isPv ? 'Audit certifié au 30 septembre 2026' : 'Audit certifié au 06 octobre 2026'}
+                      {isPv
+                        ? 'Audit certifié au 30 septembre 2026'
+                        : `Clean Horizon 20 ans • Pour Compte Tiers (${faradayPowerKw === 1000 ? '1 MW' : '500 kW'}/site)`}
                     </span>
                   </div>
                 </div>
@@ -479,7 +765,7 @@ export default function PortfolioDetailPage() {
                     THÈSE D'INVESTISSEMENT
                   </div>
                   <h2 className="text-xl sm:text-2xl font-black text-[#0b192c] mt-1 tracking-tight">
-                    Les {teaser.pillars.length} Piliers Fondateurs de la Supériorité de {isPv ? 'HÉLIOS' : 'VOLTA'}
+                    Les {teaser.pillars.length} Piliers Fondateurs de {isPv ? 'HÉLIOS' : 'FARADAY'}
                   </h2>
                 </div>
 
@@ -541,10 +827,12 @@ export default function PortfolioDetailPage() {
                 <div className="bg-white border border-slate-200 rounded-3xl p-6 sm:p-7 space-y-4 shadow-sm">
                   <div>
                     <div className="text-[11px] text-blue-700 uppercase tracking-widest font-black">
-                      ARCHITECTURE DES REVENUS
+                      ARCHITECTURE DES REVENUS {!isPv ? '(CLEAN HORIZON)' : ''}
                     </div>
                     <h3 className="text-lg font-black text-[#0b192c] mt-1">
-                      {!isPv ? `Value Stacking à 2 Cycles Quotidiens (${dynamicRevenueArchitecture.total} / an)` : (<>Revenus Sécurisés par Appel d'Offres Simplifié<br /><span className="text-blue-700">({dynamicRevenueArchitecture.total} / an)</span></>)}
+                      {!isPv
+                        ? `4 Piliers de Revenus Clean Horizon (${dynamicRevenueArchitecture.total} brut An 1)`
+                        : (<>Revenus Sécurisés par Appel d&apos;Offres Simplifié<br /><span className="text-blue-700">({dynamicRevenueArchitecture.total} / an)</span></>)}
                     </h3>
                     {dynamicRevenueArchitecture.cycleLabel && (
                       <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 font-bold mt-1.5 inline-block">
@@ -598,21 +886,23 @@ export default function PortfolioDetailPage() {
                 </div>
 
                 {/* Right: Station Specs */}
-                {teaser.stationSpecs && (
+                {dynamicStationSpecs && dynamicStationSpecs.length > 0 && (
                   <div className="bg-white border border-slate-200 rounded-3xl p-6 sm:p-7 space-y-4 shadow-sm">
                     <div className="flex items-center justify-between">
                       <div>
                         <div className="text-[11px] text-blue-700 uppercase tracking-widest font-black">
-                          INGÉNIERIE & FONCIER
+                          {isPv ? 'INGÉNIERIE & FONCIER' : 'SPÉCIFICATIONS TECHNIQUES BESS'}
                         </div>
                         <h3 className="text-lg font-black text-[#0b192c] mt-1">
-                          Spécifications de la {isPv ? 'Toiture' : 'Station'} Type
+                          {isPv
+                            ? 'Spécifications de la Toiture Type'
+                            : `Station Type FARADAY — ${faradayPowerKw === 1000 ? '1 MW / 2 088 kWh' : '500 kW / 1 044 kWh'}`}
                         </h3>
-                    </div>
+                      </div>
                     </div>
 
                     <div className="space-y-0 divide-y divide-slate-100 pt-1">
-                      {teaser.stationSpecs.map((spec, i) => (
+                      {dynamicStationSpecs.map((spec, i) => (
                         <div key={i} className="flex items-start justify-between py-2.5 gap-4">
                           <span className="text-xs text-slate-600 font-medium shrink-0">{spec.label}</span>
                           <span className="text-xs text-slate-900 font-bold text-right">{spec.value}</span>
@@ -676,8 +966,8 @@ export default function PortfolioDetailPage() {
 
               <div className="rounded-3xl overflow-hidden border border-slate-200 shadow-sm bg-white p-2">
                 <InteractiveMap
-                  pvSites={isPv ? activeAvailableSites : []}
-                  bessSites={!isPv ? activeAvailableSites : []}
+                  pvSites={isPv ? displaySites : []}
+                  bessSites={!isPv ? displaySites : []}
                   darkTheme={false}
                 />
               </div>
@@ -690,7 +980,7 @@ export default function PortfolioDetailPage() {
           <section id="sites" className="bg-white px-4 sm:px-12 py-10 border-b border-slate-200">
             <div className="max-w-7xl mx-auto space-y-4">
               <TeaserSitesTable
-                sites={portfolio.sites}
+                sites={tableSites}
                 portfolio={portfolio}
                 selectedSiteIds={selectedSiteIds}
                 onToggleSiteSelect={handleToggleSiteSelect}
@@ -776,7 +1066,7 @@ export default function PortfolioDetailPage() {
                       BUSINESS PLAN AUDITÉ
                     </div>
                     <h3 className="text-lg font-black text-[#0b192c] mt-1">
-                      Trajectoire Financière Consolidée sur 20 Ans (2026 à 2045)
+                      Trajectoire Financière Consolidée sur 20 Ans ({isPv ? '2026 à 2045' : '2027 à 2046 — Clean Horizon'})
                     </h3>
                   </div>
 
@@ -877,7 +1167,7 @@ export default function PortfolioDetailPage() {
 
                 <p className="text-xs text-slate-600 leading-relaxed font-medium">
                   Votre accord de confidentialité étant vérifié et validé, l'intégralité du dossier d'acquisition du portefeuille{' '}
-                  <strong className="text-slate-900 font-black">{isPv ? 'HÉLIOS' : 'VOLTA'}</strong> est accessible dès maintenant.
+                  <strong className="text-slate-900 font-black">{isPv ? 'HÉLIOS' : 'FARADAY'}</strong> est accessible dès maintenant.
                   <br /><br />
                   Vous pouvez télécharger les documents d'audit technique, les promesses de bail signées et les matrices économiques en accès direct.
                 </p>
@@ -959,7 +1249,7 @@ export default function PortfolioDetailPage() {
             <p className="text-[10px] text-slate-500 font-medium">
               {isPv
                 ? "Sources : Arrêté d'Audit PV HÉLIOS 15 Centrales (6.24 MWc) • Arrêté certifié du 30 Septembre 2026 • Tarif S21 indexé • Spécifications standard Hangars & Toitures Solaire"
-                : "Sources : Arrêté d'Audit BESS VOLTA 29 Stations (14.50 MW / 30.28 MWh) • Arrêté certifié du 06 Octobre 2026 • Régime TURPE 7 Délibération CRE 2025-227 • Spécifications standard BESS"}
+                : `Sources : Portefeuille BESS FARADAY 24 Sites (${faradayPowerKw === 1000 ? '24,0 MW / 50,11 MWh' : '12,0 MW / 25,06 MWh'}) • Modèle Clean Horizon Scénario Central 20 ans (2027-2046) • Montage Pour Compte Tiers • Dette Senior 80/20 (12 ans @ 4,30%) • TURPE 7 CRE 2025-227`}
             </p>
             <p className="text-[10px] text-slate-500 pt-1 font-medium">
               7 Rue Gutenberg, 33700 Mérignac • RCS Bordeaux 881 500 552 • <a href="mailto:contact@enr-courtage.fr" className="text-blue-700 hover:underline">contact@enr-courtage.fr</a>
@@ -977,6 +1267,7 @@ export default function PortfolioDetailPage() {
           <OfferModal
             portfolio={portfolio}
             defaultPortfolioId={id || portfolio?.id}
+            defaultPowerKw={isFaraday ? faradayPowerKw : null}
             selectedSiteIds={selectedSiteIds}
             isOpen={isOfferModalOpen}
             onClose={() => setIsOfferModalOpen(false)}

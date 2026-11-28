@@ -31,6 +31,46 @@ if (typeof window !== 'undefined') {
 const ADMIN_EMAIL_DR = 'y.barberis@enr-courtage.fr';
 const isAdminInvestor = (inv) => inv?.email?.trim().toLowerCase() === ADMIN_EMAIL_DR;
 
+export function resolvePortfolioKey(portfolioId) {
+  const s = String(portfolioId || 'helios').toLowerCase();
+  if (s.includes('faraday') || s.includes('bess')) return 'faraday';
+  if (s.includes('volta')) return 'volta';
+  return 'helios';
+}
+
+export const DEFAULT_PORTFOLIO_SETTINGS = {
+  helios: {
+    active: true,
+    label: 'HÉLIOS (PV)',
+    description: '15 centrales solaires en toitures et hangars agricoles (6,24 MWc)',
+  },
+  faraday: {
+    active: true,
+    label: 'FARADAY (BESS)',
+    description: '24 sites stockage batteries autonome HTA 20 kV (12,0 MW / 24,0 MW)',
+    capex500kW: 229000,
+    capex1MW: 438000,
+    loyer500kW: 2000,
+    loyer1MW: 4000,
+    debtSharePct: 80,
+    loanYears: 12,
+    allInRatePct: 4.30,
+  },
+};
+
+export function hasInvestorPortfolioAccess(investor, portfolioId, portfolioSettings = DEFAULT_PORTFOLIO_SETTINGS) {
+  if (!investor) return false;
+  if (isAdminInvestor(investor) || investor.isAdmin) return true;
+  const pId = resolvePortfolioKey(portfolioId);
+  if (portfolioSettings && portfolioSettings[pId] && portfolioSettings[pId].active === false) {
+    return false;
+  }
+  if (Array.isArray(investor.allowedPortfolios)) {
+    return investor.allowedPortfolios.includes(pId);
+  }
+  return true;
+}
+
 // Calcul du nombre de nouveaux messages d'investisseurs non répondus par l'administrateur
 export function getUnansweredMessagesCount(messages) {
   const msgs = messages || [];
@@ -395,11 +435,66 @@ export const useInvestorStore = create(
       // Deleted default/demo Data Room documents per portfolio
       deletedDefaultDocs: {},
 
+      // Paramètres & activation des portefeuilles (Gestion des Portefeuilles Admin)
+      portfolioSettings: DEFAULT_PORTFOLIO_SETTINGS,
+
+      adminUpdatePortfolioSettings: (portfolioId, updates) => {
+        const current = get().currentInvestor;
+        if (current?.email?.trim().toLowerCase() !== 'y.barberis@enr-courtage.fr') {
+          return { success: false, error: 'Accès réservé à l\'administrateur.' };
+        }
+        const pId = resolvePortfolioKey(portfolioId);
+        set((state) => ({
+          portfolioSettings: {
+            ...DEFAULT_PORTFOLIO_SETTINGS,
+            ...(state.portfolioSettings || {}),
+            [pId]: {
+              ...(DEFAULT_PORTFOLIO_SETTINGS[pId] || {}),
+              ...(state.portfolioSettings?.[pId] || {}),
+              ...updates,
+            },
+          },
+        }));
+        return { success: true };
+      },
+
+      adminToggleInvestorPortfolioAccess: (investorId, portfolioId) => {
+        const current = get().currentInvestor;
+        if (current?.email?.trim().toLowerCase() !== 'y.barberis@enr-courtage.fr') {
+          return { success: false, error: 'Accès réservé à l\'administrateur.' };
+        }
+        const pId = resolvePortfolioKey(portfolioId);
+        set((state) => ({
+          investors: (state.investors || []).map((inv) => {
+            if (inv.id !== investorId) return inv;
+            const currentAllowed = Array.isArray(inv.allowedPortfolios)
+              ? inv.allowedPortfolios
+              : ['helios', 'faraday'];
+            const exists = currentAllowed.includes(pId);
+            const nextAllowed = exists
+              ? currentAllowed.filter((x) => x !== pId)
+              : [...currentAllowed, pId];
+            return { ...inv, allowedPortfolios: nextAllowed };
+          }),
+          currentInvestor:
+            state.currentInvestor?.id === investorId
+              ? (() => {
+                  const cur = Array.isArray(state.currentInvestor.allowedPortfolios)
+                    ? state.currentInvestor.allowedPortfolios
+                    : ['helios', 'faraday'];
+                  const next = cur.includes(pId) ? cur.filter((x) => x !== pId) : [...cur, pId];
+                  return { ...state.currentInvestor, allowedPortfolios: next };
+                })()
+              : state.currentInvestor,
+        }));
+        return { success: true };
+      },
+
       // Sites state (sold, deleted, custom added by admin, modified by admin)
-      soldSites: { helios: [], volta: [] },
-      deletedSites: { helios: [], volta: [] },
-      customSites: { helios: [], volta: [] },
-      modifiedSites: { helios: {}, volta: {} },
+      soldSites: { helios: [], faraday: [], volta: [] },
+      deletedSites: { helios: [], faraday: [], volta: [] },
+      customSites: { helios: [], faraday: [], volta: [] },
+      modifiedSites: { helios: {}, faraday: {}, volta: {} },
 
       // Tracking of document downloads by investor email
       userDownloads: {},
@@ -521,10 +616,10 @@ export const useInvestorStore = create(
       },
 
       // Sites marqués comme "Vendu !" par l'administrateur
-      soldSites: { helios: [], volta: [] },
+      soldSites: { helios: [], faraday: [], volta: [] },
 
       // Sites supprimés du tableau par l'administrateur
-      deletedSites: { helios: [], volta: [] },
+      deletedSites: { helios: [], faraday: [], volta: [] },
 
       // Affectation des documents aux projets : { [docIdentifier]: [siteId1, siteId2] }
       documentSiteAssignments: {
@@ -575,7 +670,7 @@ export const useInvestorStore = create(
           console.warn("Action réservée à l'administrateur y.barberis@enr-courtage.fr");
           return;
         }
-        const pId = String(portfolioId || 'helios').toLowerCase().includes('volta') ? 'volta' : 'helios';
+        const pId = resolvePortfolioKey(portfolioId);
         set((state) => {
           const currentSold = state.soldSites?.[pId] || [];
           const isSold = currentSold.includes(siteId);
@@ -596,7 +691,7 @@ export const useInvestorStore = create(
           console.warn("Action réservée à l'administrateur y.barberis@enr-courtage.fr");
           return;
         }
-        const pId = String(portfolioId || 'helios').toLowerCase().includes('volta') ? 'volta' : 'helios';
+        const pId = resolvePortfolioKey(portfolioId);
         const numId = Number(siteId);
         set((state) => {
           const currentDeleted = state.deletedSites?.[pId] || [];
@@ -623,7 +718,7 @@ export const useInvestorStore = create(
           console.warn("Action réservée à l'administrateur y.barberis@enr-courtage.fr");
           return;
         }
-        const pId = String(portfolioId || 'helios').toLowerCase().includes('volta') ? 'volta' : 'helios';
+        const pId = resolvePortfolioKey(portfolioId);
         const newId = siteData.id || Date.now();
         const newSite = {
           ...siteData,
@@ -651,7 +746,7 @@ export const useInvestorStore = create(
           return;
         }
         if (!Array.isArray(siteIds) || siteIds.length === 0) return;
-        const pId = String(portfolioId || 'helios').toLowerCase().includes('volta') ? 'volta' : 'helios';
+        const pId = resolvePortfolioKey(portfolioId);
         const numIds = siteIds.map(Number);
         set((state) => {
           const currentDeleted = state.deletedSites?.[pId] || [];
@@ -678,7 +773,7 @@ export const useInvestorStore = create(
           console.warn("Action réservée à l'administrateur y.barberis@enr-courtage.fr");
           return;
         }
-        const pId = String(portfolioId || 'helios').toLowerCase().includes('volta') ? 'volta' : 'helios';
+        const pId = resolvePortfolioKey(portfolioId);
         set((state) => {
           const currentDeleted = state.deletedSites?.[pId] || [];
           return {
@@ -697,7 +792,7 @@ export const useInvestorStore = create(
           console.warn("Action réservée à l'administrateur y.barberis@enr-courtage.fr");
           return { success: false, error: 'Accès réservé à l\'administrateur.' };
         }
-        const pId = String(portfolioId || 'helios').toLowerCase().includes('volta') ? 'volta' : 'helios';
+        const pId = resolvePortfolioKey(portfolioId);
         const numId = Number(siteId);
 
         set((state) => {
@@ -758,7 +853,7 @@ export const useInvestorStore = create(
           return { success: false, error: 'Accès réservé à l\'administrateur.' };
         }
         if (!Array.isArray(siteIds) || siteIds.length === 0) return { success: false };
-        const pId = String(portfolioId || 'helios').toLowerCase().includes('volta') ? 'volta' : 'helios';
+        const pId = resolvePortfolioKey(portfolioId);
         const numIds = siteIds.map(Number);
 
         set((state) => {
@@ -1204,7 +1299,13 @@ export const useInvestorStore = create(
           const newRecord = {
             id: 'DL-' + Date.now() + '-' + Math.random().toString(36).substring(2, 6),
             portfolioId: portfolioId || 'helios',
-            portfolioName: portfolioName || (portfolioId === 'volta' ? 'PROJET VOLTA' : 'PROJET HÉLIOS'),
+            portfolioName:
+              portfolioName ||
+              (portfolioId === 'faraday'
+                ? 'PORTEFEUILLE FARADAY'
+                : portfolioId === 'volta'
+                ? 'PROJET VOLTA'
+                : 'PROJET HÉLIOS'),
             fileName: fileName || 'Document',
             fileSize: fileSize || '',
             fileType: fileType || 'PDF',
@@ -2613,13 +2714,17 @@ y.barberis@enr-courtage.fr
           }));
         }
 
-        // Initialize Data Room & Sites state containers if needed
+        // Initialize Data Room, Portfolio Settings & Sites state containers if needed
+        state.portfolioSettings = {
+          helios: { ...DEFAULT_PORTFOLIO_SETTINGS.helios, ...(state.portfolioSettings?.helios || {}) },
+          faraday: { ...DEFAULT_PORTFOLIO_SETTINGS.faraday, ...(state.portfolioSettings?.faraday || {}) },
+        };
         state.deletedDefaultDocs = state.deletedDefaultDocs || {};
         state.customDataRoom = state.customDataRoom || {};
-        state.soldSites = state.soldSites || { helios: [], volta: [] };
-        state.deletedSites = state.deletedSites || { helios: [], volta: [] };
-        state.customSites = state.customSites || { helios: [], volta: [] };
-        state.modifiedSites = state.modifiedSites || { helios: {}, volta: {} };
+        state.soldSites = { helios: [], faraday: [], volta: [], ...(state.soldSites || {}) };
+        state.deletedSites = { helios: [], faraday: [], volta: [], ...(state.deletedSites || {}) };
+        state.customSites = { helios: [], faraday: [], volta: [], ...(state.customSites || {}) };
+        state.modifiedSites = { helios: {}, faraday: {}, volta: {}, ...(state.modifiedSites || {}) };
 
         // Safely recover and merge any custom data room files from past storage keys
         try {
@@ -2688,6 +2793,7 @@ y.barberis@enr-courtage.fr
         if (state.soldSites && state.deletedSites) {
           state.soldSites = {
             helios: (state.soldSites.helios || []).filter((id) => !(state.deletedSites.helios || []).includes(Number(id))),
+            faraday: (state.soldSites.faraday || []).filter((id) => !(state.deletedSites.faraday || []).includes(Number(id))),
             volta: (state.soldSites.volta || []).filter((id) => !(state.deletedSites.volta || []).includes(Number(id))),
           };
         }

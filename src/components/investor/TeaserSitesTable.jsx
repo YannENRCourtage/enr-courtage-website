@@ -25,7 +25,7 @@ import {
   Edit3,
   SlidersHorizontal,
 } from 'lucide-react';
-import { useInvestorStore } from '@/stores/useInvestorStore';
+import { useInvestorStore, resolvePortfolioKey } from '@/stores/useInvestorStore';
 import { getDocumentsForSite, downloadOrViewDoc } from '@/services/dataRoomDocumentService';
 
 export default function TeaserSitesTable({
@@ -70,7 +70,8 @@ export default function TeaserSitesTable({
   }), [customDataRoom, deletedDefaultDocs, documentSiteAssignments]);
 
   const isPv = portfolio?.type === 'PV';
-  const portfolioKey = isPv ? 'helios' : 'volta';
+  const portfolioKey = resolvePortfolioKey(portfolio?.id || (isPv ? 'helios' : 'faraday'));
+  const portfolioDisplayName = isPv ? 'HÉLIOS' : (portfolioKey === 'faraday' ? 'FARADAY' : 'VOLTA');
   const isAdmin = currentInvestor?.email?.trim().toLowerCase() === 'y.barberis@enr-courtage.fr';
 
   const currentSold = soldSites?.[portfolioKey] || [];
@@ -252,7 +253,7 @@ export default function TeaserSitesTable({
             <span>RÉPERTOIRE FONCIER & RACCORDEMENT</span>
           </div>
           <h2 className="text-xl sm:text-2xl font-black text-[#0b192c] mt-1 tracking-tight">
-            Liste Complète des {allSitesCombined.length} Projets {isPv ? `(${allSitesCombined.reduce((s, x) => s + (x.stationsCount || 1), 0)} Centrales)` : `(${allSitesCombined.reduce((s, x) => s + (x.stationsCount || 1), 0)} Stations)`} du Portefeuille {isPv ? 'HÉLIOS' : 'VOLTA'}
+            Liste Complète des {allSitesCombined.length} Projets {isPv ? `(${allSitesCombined.reduce((s, x) => s + (x.stationsCount || 1), 0)} Centrales)` : `(${allSitesCombined.reduce((s, x) => s + (x.stationsCount || 1), 0)} Sites BESS)`} du Portefeuille {portfolioDisplayName}
           </h2>
           <p className="text-xs text-slate-600 font-medium mt-1">
             Cliquez sur une ligne pour ouvrir la fiche détaillée et consulter les pièces justificatives associées.
