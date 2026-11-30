@@ -352,7 +352,7 @@ export default function InvestorDashboard({ defaultToAdmin = false }) {
                 </span>
               </h1>
               <p className="text-xs sm:text-sm font-medium text-slate-500 mt-1">
-                Consultez les {visiblePortfoliosCount} portefeuille{visiblePortfoliosCount > 1 ? 's' : ''} disponible{visiblePortfoliosCount > 1 ? 's' : ''} en cession (Solaire PV &amp; Stockage BESS), examinez les justificatifs en Data Room et soumettez vos offres par jalons.
+                Consultez les {visiblePortfoliosCount} portefeuille{visiblePortfoliosCount > 1 ? 's' : ''} disponible{visiblePortfoliosCount > 1 ? 's' : ''} en cession (Stockage BESS &amp; Solaire PV), examinez les justificatifs en Data Room et soumettez vos offres par jalons.
               </p>
             </div>
 
@@ -419,119 +419,7 @@ export default function InvestorDashboard({ defaultToAdmin = false }) {
             {investorSubTab === 'portfolios' && (
               <div className="space-y-8">
                 {/* ========================================================= */}
-                {/* FILIÈRE 1 : SOLAIRE PHOTOVOLTAÏQUE (PV)                   */}
-                {/* ========================================================= */}
-                {canAccessHelios && (
-                  <div className="space-y-4">
-                    <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 rounded-2xl bg-gradient-to-r from-amber-50 via-orange-50/70 to-white border border-amber-200/90">
-                      <div className="flex items-center gap-3">
-                        <div className="w-9 h-9 rounded-xl bg-amber-500 text-white flex items-center justify-center shadow-xs shrink-0">
-                          <Sun className="w-5 h-5" />
-                        </div>
-                        <div>
-                          <div className="text-[10px] font-black uppercase tracking-widest text-amber-700">
-                            Filière Solaire Photovoltaïque (PV)
-                          </div>
-                          <h2 className="text-sm sm:text-base font-black text-[#0b192c]">
-                            Centrales PV en Toitures &amp; Hangars Agricoles — Tarif Garanti CRE S21
-                          </h2>
-                        </div>
-                      </div>
-                      <span className="px-2.5 py-1 rounded-full text-[11px] font-black bg-amber-100 text-amber-900 border border-amber-300">
-                        1 Portefeuille PV • 6,24 MWc
-                      </span>
-                    </div>
-
-                    <div className="grid grid-cols-1 gap-6">
-                      {/* CARTE PORTEFEUILLE 1 : PROJET HÉLIOS (SOLAIRE PV 6,24 MWc) */}
-                      <div className="bg-white border border-amber-200/80 border-t-4 border-t-amber-500 rounded-3xl p-6 sm:p-7 shadow-sm flex flex-col justify-between hover:border-amber-400 transition-all">
-                        <div>
-                          <div className="flex items-center justify-between gap-2 mb-3">
-                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-black uppercase tracking-wider bg-amber-100 text-amber-900 border border-amber-300">
-                              <Sun className="w-3.5 h-3.5 text-amber-600" />
-                              Solaire PV • Toitures &amp; Hangars
-                            </span>
-                            <span className="text-xs font-bold text-slate-500">
-                              Vendeur : <strong className="text-slate-800">GREEN INVEST</strong>
-                            </span>
-                          </div>
-
-                          <h3 className="text-2xl font-black text-[#0b192c] tracking-tight">
-                            Portefeuille <span className="text-amber-600">HÉLIOS</span> — 6.24 MWc
-                          </h3>
-                          <p className="text-xs text-slate-600 font-medium mt-1 leading-relaxed">
-                            Grappe de 15 centrales solaires en toitures et hangars agricoles situées dans des bassins solaires stratégiques du Sud-Ouest.
-                          </p>
-
-                          {/* Métriques Hélios */}
-                          <div className="grid grid-cols-3 gap-2.5 my-5">
-                            <div className="p-3 rounded-2xl bg-amber-50/50 border border-amber-200/70 text-center">
-                              <span className="text-[10px] uppercase tracking-wider font-extrabold text-amber-800/80 block">
-                                Sites Sécurisés
-                              </span>
-                              <span className="text-lg font-black text-[#0b192c]">15 sites</span>
-                              <span className="text-[10px] font-bold text-slate-500 block">100% PdB</span>
-                            </div>
-                            <div className="p-3 rounded-2xl bg-amber-50/50 border border-amber-200/70 text-center">
-                              <span className="text-[10px] uppercase tracking-wider font-extrabold text-amber-800/80 block">
-                                Production Annuelle
-                              </span>
-                              <span className="text-lg font-black text-amber-700">7 036 MWh/an</span>
-                              <span className="text-[10px] font-bold text-slate-500 block">P50: 1 125 kWh/kWc</span>
-                            </div>
-                            <div className="p-3 rounded-2xl bg-amber-50/50 border border-amber-200/70 text-center">
-                              <span className="text-[10px] uppercase tracking-wider font-extrabold text-amber-800/80 block">
-                                TRI &amp; Payback
-                              </span>
-                              <span className="text-lg font-black text-emerald-700">12.8 %</span>
-                              <span className="text-[10px] font-bold text-slate-500 block">Payback : 7.4 ans</span>
-                            </div>
-                          </div>
-
-                          {/* Atouts */}
-                          <ul className="text-xs space-y-2 text-slate-600 font-medium border-t border-amber-100 pt-4">
-                            <li className="flex items-center gap-2">
-                              <Check className="w-4 h-4 text-amber-600 shrink-0" />
-                              <span>15 sites sécurisés (100% PdB signées 20 ans avec exploitants)</span>
-                            </li>
-                            <li className="flex items-center gap-2">
-                              <Check className="w-4 h-4 text-amber-600 shrink-0" />
-                              <span>Devis d&apos;exécution charpente, couverture &amp; raccordement finalisés (3,70 M€)</span>
-                            </li>
-                            <li className="flex items-center gap-2">
-                              <Check className="w-4 h-4 text-amber-600 shrink-0" />
-                              <span>Tarif d&apos;achat CRE S21 sécurisé 20 ans (569 527 € CA An 1 • EBITDA 498 650 €)</span>
-                            </li>
-                          </ul>
-                        </div>
-
-                        <div className="mt-6 pt-4 border-t border-amber-100 flex items-center justify-between gap-3">
-                          <button
-                            onClick={() => navigate('/investisseurs/portefeuille/helios')}
-                            className="px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs transition-colors flex items-center gap-1.5 cursor-pointer shadow-sm"
-                          >
-                            <span>Accès Portefeuille</span>
-                            <ArrowRight className="w-3.5 h-3.5" />
-                          </button>
-
-                          <button
-                            onClick={() => {
-                              setOfferModalTargetPortfolio('helios');
-                              setIsOfferModalOpen(true);
-                            }}
-                            className="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-black text-xs shadow-xs transition-all flex items-center gap-1.5 cursor-pointer active:scale-95"
-                          >
-                            <Coins className="w-4 h-4" />
-                            <span>Faire une offre sur Hélios</span>
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {/* ========================================================= */}
-                {/* FILIÈRE 2 : STOCKAGE BATTERIES AUTONOMES (BESS)           */}
+                {/* FILIÈRE 1 : STOCKAGE BATTERIES AUTONOMES (BESS)           */}
                 {/* ========================================================= */}
                 {(canAccessFaraday || canAccessEdison) && (
                   <div className="space-y-4">
@@ -555,7 +443,7 @@ export default function InvestorDashboard({ defaultToAdmin = false }) {
                     </div>
 
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                      {/* CARTE PORTEFEUILLE 2 : PORTEFEUILLE FARADAY (BESS STAND-ALONE 23,0 / 11,5 MW) */}
+                      {/* CARTE PORTEFEUILLE 1 : PORTEFEUILLE FARADAY (BESS STAND-ALONE 23,0 / 11,5 MW) */}
                       {canAccessFaraday && (
                       <div className="bg-white border border-cyan-200/80 border-t-4 border-t-cyan-500 rounded-3xl p-6 sm:p-7 shadow-sm flex flex-col justify-between hover:border-cyan-400 transition-all">
                         <div>
@@ -641,7 +529,7 @@ export default function InvestorDashboard({ defaultToAdmin = false }) {
                       </div>
                       )}
 
-                      {/* CARTE PORTEFEUILLE 3 : PORTEFEUILLE EDISON (BESS STAND-ALONE 20,0 / 10,0 MW) */}
+                      {/* CARTE PORTEFEUILLE 2 : PORTEFEUILLE EDISON (BESS STAND-ALONE 20,0 / 10,0 MW) */}
                       {canAccessEdison && (
                       <div className="bg-white border border-indigo-200/80 border-t-4 border-t-indigo-600 rounded-3xl p-6 sm:p-7 shadow-sm flex flex-col justify-between hover:border-indigo-400 transition-all">
                         <div>
@@ -726,6 +614,118 @@ export default function InvestorDashboard({ defaultToAdmin = false }) {
                         </div>
                       </div>
                       )}
+                    </div>
+                  </div>
+                )}
+
+                {/* ========================================================= */}
+                {/* FILIÈRE 2 : SOLAIRE PHOTOVOLTAÏQUE (PV)                   */}
+                {/* ========================================================= */}
+                {canAccessHelios && (
+                  <div className="space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 rounded-2xl bg-gradient-to-r from-amber-50 via-orange-50/70 to-white border border-amber-200/90">
+                      <div className="flex items-center gap-3">
+                        <div className="w-9 h-9 rounded-xl bg-amber-500 text-white flex items-center justify-center shadow-xs shrink-0">
+                          <Sun className="w-5 h-5" />
+                        </div>
+                        <div>
+                          <div className="text-[10px] font-black uppercase tracking-widest text-amber-700">
+                            Filière Solaire Photovoltaïque (PV)
+                          </div>
+                          <h2 className="text-sm sm:text-base font-black text-[#0b192c]">
+                            Centrales PV en Toitures &amp; Hangars Agricoles — Tarif Garanti CRE S21
+                          </h2>
+                        </div>
+                      </div>
+                      <span className="px-2.5 py-1 rounded-full text-[11px] font-black bg-amber-100 text-amber-900 border border-amber-300">
+                        1 Portefeuille PV • 6,24 MWc
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-6">
+                      {/* CARTE PORTEFEUILLE 3 : PROJET HÉLIOS (SOLAIRE PV 6,24 MWc) */}
+                      <div className="bg-white border border-amber-200/80 border-t-4 border-t-amber-500 rounded-3xl p-6 sm:p-7 shadow-sm flex flex-col justify-between hover:border-amber-400 transition-all">
+                        <div>
+                          <div className="flex items-center justify-between gap-2 mb-3">
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-black uppercase tracking-wider bg-amber-100 text-amber-900 border border-amber-300">
+                              <Sun className="w-3.5 h-3.5 text-amber-600" />
+                              Solaire PV • Toitures &amp; Hangars
+                            </span>
+                            <span className="text-xs font-bold text-slate-500">
+                              Vendeur : <strong className="text-slate-800">GREEN INVEST</strong>
+                            </span>
+                          </div>
+
+                          <h3 className="text-2xl font-black text-[#0b192c] tracking-tight">
+                            Portefeuille <span className="text-amber-600">HÉLIOS</span> — 6.24 MWc
+                          </h3>
+                          <p className="text-xs text-slate-600 font-medium mt-1 leading-relaxed">
+                            Grappe de 15 centrales solaires en toitures et hangars agricoles situées dans des bassins solaires stratégiques du Sud-Ouest.
+                          </p>
+
+                          {/* Métriques Hélios */}
+                          <div className="grid grid-cols-3 gap-2.5 my-5">
+                            <div className="p-3 rounded-2xl bg-amber-50/50 border border-amber-200/70 text-center">
+                              <span className="text-[10px] uppercase tracking-wider font-extrabold text-amber-800/80 block">
+                                Sites Sécurisés
+                              </span>
+                              <span className="text-lg font-black text-[#0b192c]">15 sites</span>
+                              <span className="text-[10px] font-bold text-slate-500 block">100% PdB</span>
+                            </div>
+                            <div className="p-3 rounded-2xl bg-amber-50/50 border border-amber-200/70 text-center">
+                              <span className="text-[10px] uppercase tracking-wider font-extrabold text-amber-800/80 block">
+                                Production Annuelle
+                              </span>
+                              <span className="text-lg font-black text-amber-700">7 036 MWh/an</span>
+                              <span className="text-[10px] font-bold text-slate-500 block">P50: 1 125 kWh/kWc</span>
+                            </div>
+                            <div className="p-3 rounded-2xl bg-amber-50/50 border border-amber-200/70 text-center">
+                              <span className="text-[10px] uppercase tracking-wider font-extrabold text-amber-800/80 block">
+                                TRI &amp; Payback
+                              </span>
+                              <span className="text-lg font-black text-emerald-700">12.8 %</span>
+                              <span className="text-[10px] font-bold text-slate-500 block">Payback : 7.4 ans</span>
+                            </div>
+                          </div>
+
+                          {/* Atouts */}
+                          <ul className="text-xs space-y-2 text-slate-600 font-medium border-t border-amber-100 pt-4">
+                            <li className="flex items-center gap-2">
+                              <Check className="w-4 h-4 text-amber-600 shrink-0" />
+                              <span>15 sites sécurisés (100% PdB signées 20 ans avec exploitants)</span>
+                            </li>
+                            <li className="flex items-center gap-2">
+                              <Check className="w-4 h-4 text-amber-600 shrink-0" />
+                              <span>Devis d&apos;exécution charpente, couverture &amp; raccordement finalisés (3,70 M€)</span>
+                            </li>
+                            <li className="flex items-center gap-2">
+                              <Check className="w-4 h-4 text-amber-600 shrink-0" />
+                              <span>Tarif d&apos;achat CRE S21 sécurisé 20 ans (569 527 € CA An 1 • EBITDA 498 650 €)</span>
+                            </li>
+                          </ul>
+                        </div>
+
+                        <div className="mt-6 pt-4 border-t border-amber-100 flex items-center justify-between gap-3">
+                          <button
+                            onClick={() => navigate('/investisseurs/portefeuille/helios')}
+                            className="px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs transition-colors flex items-center gap-1.5 cursor-pointer shadow-sm"
+                          >
+                            <span>Accès Portefeuille</span>
+                            <ArrowRight className="w-3.5 h-3.5" />
+                          </button>
+
+                          <button
+                            onClick={() => {
+                              setOfferModalTargetPortfolio('helios');
+                              setIsOfferModalOpen(true);
+                            }}
+                            className="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-black text-xs shadow-xs transition-all flex items-center gap-1.5 cursor-pointer active:scale-95"
+                          >
+                            <Coins className="w-4 h-4" />
+                            <span>Faire une offre sur Hélios</span>
+                          </button>
+                        </div>
+                      </div>
                     </div>
                   </div>
                 )}

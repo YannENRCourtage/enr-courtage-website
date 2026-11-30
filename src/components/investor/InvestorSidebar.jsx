@@ -323,46 +323,6 @@ export default function InvestorSidebar({
               </span>
             </div>
 
-            {/* Sous-groupe PV (Solaire Photovoltaïque) */}
-            {canSeeHelios && (
-              <div className="space-y-1.5 rounded-xl bg-amber-500/[0.06] border border-amber-500/20 p-2">
-                <div className="flex items-center justify-between px-1.5">
-                  <div className="flex items-center gap-1.5">
-                    <Sun className="w-3 h-3 text-amber-400" />
-                    <span className="text-[9px] font-black uppercase tracking-widest text-amber-400">
-                      Solaire Photovoltaïque (PV)
-                    </span>
-                  </div>
-                  <span className="text-[9px] font-mono font-bold text-amber-300/80">1</span>
-                </div>
-
-                <button
-                  onClick={() => handleNavigate('/investisseurs/portefeuille/helios')}
-                  className={`w-full text-left p-2.5 rounded-xl transition border-l-4 border cursor-pointer ${
-                    activePage === 'helios'
-                      ? 'bg-amber-500/20 border-amber-400 border-l-amber-400 text-white shadow-sm ring-1 ring-amber-400/40'
-                      : 'bg-gray-900/70 border-amber-500/25 border-l-amber-500 text-gray-200 hover:bg-amber-500/10 hover:text-white hover:border-amber-400/50'
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center space-x-2">
-                      <div className="w-6 h-6 rounded-lg bg-amber-500/25 text-amber-300 flex items-center justify-center shrink-0">
-                        <Sun className="w-3.5 h-3.5" />
-                      </div>
-                      <span className="text-xs font-black text-white">HÉLIOS</span>
-                    </div>
-                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/25 text-amber-200 font-mono">
-                      {heliosStats.powerStr}
-                    </span>
-                  </div>
-                  <div className="text-[10px] text-amber-200/75 pl-8 mt-1 flex items-center justify-between">
-                    <span>{heliosStats.label}</span>
-                    <span className="text-amber-300 font-mono text-[9px] font-bold">Consulter →</span>
-                  </div>
-                </button>
-              </div>
-            )}
-
             {/* Sous-groupe BESS (Stockage Batteries Stand-Alone) */}
             {(canSeeFaraday || canSeeEdison) && (
               <div className="space-y-1.5 rounded-xl bg-cyan-500/[0.06] border border-cyan-500/20 p-2">
@@ -433,6 +393,46 @@ export default function InvestorSidebar({
                     </div>
                   </button>
                 )}
+              </div>
+            )}
+
+            {/* Sous-groupe PV (Solaire Photovoltaïque) */}
+            {canSeeHelios && (
+              <div className="space-y-1.5 rounded-xl bg-amber-500/[0.06] border border-amber-500/20 p-2">
+                <div className="flex items-center justify-between px-1.5">
+                  <div className="flex items-center gap-1.5">
+                    <Sun className="w-3 h-3 text-amber-400" />
+                    <span className="text-[9px] font-black uppercase tracking-widest text-amber-400">
+                      Solaire Photovoltaïque (PV)
+                    </span>
+                  </div>
+                  <span className="text-[9px] font-mono font-bold text-amber-300/80">1</span>
+                </div>
+
+                <button
+                  onClick={() => handleNavigate('/investisseurs/portefeuille/helios')}
+                  className={`w-full text-left p-2.5 rounded-xl transition border-l-4 border cursor-pointer ${
+                    activePage === 'helios'
+                      ? 'bg-amber-500/20 border-amber-400 border-l-amber-400 text-white shadow-sm ring-1 ring-amber-400/40'
+                      : 'bg-gray-900/70 border-amber-500/25 border-l-amber-500 text-gray-200 hover:bg-amber-500/10 hover:text-white hover:border-amber-400/50'
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center space-x-2">
+                      <div className="w-6 h-6 rounded-lg bg-amber-500/25 text-amber-300 flex items-center justify-center shrink-0">
+                        <Sun className="w-3.5 h-3.5" />
+                      </div>
+                      <span className="text-xs font-black text-white">HÉLIOS</span>
+                    </div>
+                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/25 text-amber-200 font-mono">
+                      {heliosStats.powerStr}
+                    </span>
+                  </div>
+                  <div className="text-[10px] text-amber-200/75 pl-8 mt-1 flex items-center justify-between">
+                    <span>{heliosStats.label}</span>
+                    <span className="text-amber-300 font-mono text-[9px] font-bold">Consulter →</span>
+                  </div>
+                </button>
               </div>
             )}
           </div>
