@@ -163,7 +163,7 @@ export default function PortfolioDetailPage() {
     };
     return computeFaradayModel({
       powerKw: bessPowerKw,
-      nbSites: Math.max(1, activeAvailableSites.length || (isEdison ? 20 : 25)),
+      nbSites: Math.max(1, activeAvailableSites.length || (isEdison ? 20 : 23)),
       overrides,
     });
   }, [isBess, portfolioKey, isEdison, bessPowerKw, activeAvailableSites.length, portfolioSettings]);
@@ -627,7 +627,7 @@ export default function PortfolioDetailPage() {
             const capex500KwUnit = pSet.capex500kW ?? 229000;
             const loyer1MwUnit = pSet.loyer1MW ?? 4000;
             const loyer500KwUnit = pSet.loyer500kW ?? 2000;
-            const nSites = Math.max(1, displaySitesCount || (isEdison ? 20 : 25));
+            const nSites = Math.max(1, displaySitesCount || (isEdison ? 20 : 23));
             const mw1 = (nSites * 1.0).toFixed(1).replace('.', ',');
             const mwh1 = (nSites * 2.088).toFixed(2).replace('.', ',');
             const capex1Total = ((nSites * capex1MwUnit) / 1_000_000).toFixed(2).replace('.', ',');

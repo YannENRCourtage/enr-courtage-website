@@ -503,7 +503,7 @@ export default function InvestorDashboard({ defaultToAdmin = false }) {
                 </div>
                 )}
 
-                {/* CARTE PORTEFEUILLE 2 : PORTEFEUILLE FARADAY (BESS STAND-ALONE 25,0 / 12,5 MW) */}
+                {/* CARTE PORTEFEUILLE 2 : PORTEFEUILLE FARADAY (BESS STAND-ALONE 23,0 / 11,5 MW) */}
                 {canAccessFaraday && (
                 <div className="bg-white border border-slate-200 rounded-3xl p-6 sm:p-7 shadow-sm flex flex-col justify-between hover:border-cyan-400 transition-all">
                   <div>
@@ -517,10 +517,10 @@ export default function InvestorDashboard({ defaultToAdmin = false }) {
                     </div>
 
                     <h3 className="text-2xl font-black text-[#0b192c] tracking-tight">
-                      Portefeuille FARADAY — 25,0 / 12,5 MW
+                      Portefeuille FARADAY — 23,0 / 11,5 MW
                     </h3>
                     <p className="text-xs text-slate-600 font-medium mt-1 leading-relaxed">
-                      Grappe consolidée de 25 centrales de stockage par batteries autonomes (CESC Mercury 261) en Nouvelle-Aquitaine, configurée en 1 MW/site par défaut (option 500 kW/site).
+                      Grappe consolidée de 23 centrales de stockage par batteries autonomes (CESC Mercury 261) en Nouvelle-Aquitaine, configurée en 1 MW/site par défaut (option 500 kW/site).
                     </p>
 
                     {/* Métriques Faraday */}
@@ -529,14 +529,14 @@ export default function InvestorDashboard({ defaultToAdmin = false }) {
                         <span className="text-[10px] uppercase tracking-wider font-extrabold text-slate-500 block">
                           Sites Sécurisés
                         </span>
-                        <span className="text-lg font-black text-[#0b192c]">25 sites</span>
+                        <span className="text-lg font-black text-[#0b192c]">23 sites</span>
                         <span className="text-[10px] font-bold text-slate-400 block">Baux 20 ans</span>
                       </div>
                       <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 text-center">
                         <span className="text-[10px] uppercase tracking-wider font-extrabold text-slate-500 block">
                           Capacité (2h)
                         </span>
-                        <span className="text-lg font-black text-cyan-700">52,2 / 26,1 MWh</span>
+                        <span className="text-lg font-black text-cyan-700">48,0 / 24,0 MWh</span>
                         <span className="text-[10px] font-bold text-slate-400 block">1 MW (défaut) / 500 kW</span>
                       </div>
                       <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 text-center">
@@ -552,15 +552,15 @@ export default function InvestorDashboard({ defaultToAdmin = false }) {
                     <ul className="text-xs space-y-2 text-slate-600 font-medium border-t border-slate-100 pt-4">
                       <li className="flex items-center gap-2">
                         <Check className="w-4 h-4 text-cyan-600 shrink-0" />
-                        <span>Simulateur 1 MW (25 MW • Loyer 4 k€) vs 500 kW (12,5 MW • Loyer 2 k€)</span>
+                        <span>Simulateur 1 MW (23 MW • Loyer 4 k€) vs 500 kW (11,5 MW • Loyer 2 k€)</span>
                       </li>
                       <li className="flex items-center gap-2">
                         <Check className="w-4 h-4 text-cyan-600 shrink-0" />
-                        <span>CAPEX consolidé 7,96 M€ (318,3 k€/site en 1 MW) • Dette Senior 80/20 (12 ans @ 4,30%)</span>
+                        <span>CAPEX consolidé 7,32 M€ (318,3 k€/site en 1 MW) • Dette Senior 80/20 (12 ans @ 4,30%)</span>
                       </li>
                       <li className="flex items-center gap-2">
                         <Check className="w-4 h-4 text-cyan-600 shrink-0" />
-                        <span>Revenus Clean Horizon 20 ans : 65,55 M€ corrigés • EBITDA 44,22 M€ • TURPE 7</span>
+                        <span>Revenus Clean Horizon 20 ans : 60,31 M€ corrigés • EBITDA 40,69 M€ • TURPE 7</span>
                       </li>
                     </ul>
                   </div>
@@ -692,7 +692,7 @@ export default function InvestorDashboard({ defaultToAdmin = false }) {
                       }`}
                     >
                       <Battery className="w-4 h-4" />
-                      <span>Data Room FARADAY (BESS • 25 sites)</span>
+                      <span>Data Room FARADAY (BESS • 23 sites)</span>
                     </button>
                   )}
                   {canAccessEdison && (
