@@ -352,7 +352,7 @@ export default function InvestorDashboard({ defaultToAdmin = false }) {
                 </span>
               </h1>
               <p className="text-xs sm:text-sm font-medium text-slate-500 mt-1">
-                Consultez les 2 portefeuilles disponibles en cession, examinez les justificatifs en Data Room et soumettez vos offres par jalons.
+                Consultez les {visiblePortfoliosCount} portefeuille{visiblePortfoliosCount > 1 ? 's' : ''} disponible{visiblePortfoliosCount > 1 ? 's' : ''} en cession (Solaire PV &amp; Stockage BESS), examinez les justificatifs en Data Room et soumettez vos offres par jalons.
               </p>
             </div>
 
@@ -417,260 +417,317 @@ export default function InvestorDashboard({ defaultToAdmin = false }) {
             {/* SOUS-VUE A : PORTEFEUILLES DISPONIBLES EN CESSION             */}
             {/* ============================================================= */}
             {investorSubTab === 'portfolios' && (
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                {/* CARTE PORTEFEUILLE 1 : PROJET HÉLIOS (SOLAIRE PV 6,24 MWc) */}
+              <div className="space-y-8">
+                {/* ========================================================= */}
+                {/* FILIÈRE 1 : SOLAIRE PHOTOVOLTAÏQUE (PV)                   */}
+                {/* ========================================================= */}
                 {canAccessHelios && (
-                <div className="bg-white border border-slate-200 rounded-3xl p-6 sm:p-7 shadow-sm flex flex-col justify-between hover:border-amber-300 transition-all">
-                  <div>
-                    <div className="flex items-center justify-between gap-2 mb-3">
-                      <span className="px-2.5 py-1 rounded-md text-xs font-black uppercase tracking-wider bg-amber-50 text-amber-700 border border-amber-200">
-                        Solaire Toitures & Hangars
-                      </span>
-                      <span className="text-xs font-bold text-slate-500">
-                        Vendeur : <strong className="text-slate-800">GREEN INVEST</strong>
+                  <div className="space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 rounded-2xl bg-gradient-to-r from-amber-50 via-orange-50/70 to-white border border-amber-200/90">
+                      <div className="flex items-center gap-3">
+                        <div className="w-9 h-9 rounded-xl bg-amber-500 text-white flex items-center justify-center shadow-xs shrink-0">
+                          <Sun className="w-5 h-5" />
+                        </div>
+                        <div>
+                          <div className="text-[10px] font-black uppercase tracking-widest text-amber-700">
+                            Filière Solaire Photovoltaïque (PV)
+                          </div>
+                          <h2 className="text-sm sm:text-base font-black text-[#0b192c]">
+                            Centrales PV en Toitures &amp; Hangars Agricoles — Tarif Garanti CRE S21
+                          </h2>
+                        </div>
+                      </div>
+                      <span className="px-2.5 py-1 rounded-full text-[11px] font-black bg-amber-100 text-amber-900 border border-amber-300">
+                        1 Portefeuille PV • 6,24 MWc
                       </span>
                     </div>
 
-                    <h3 className="text-2xl font-black text-[#0b192c] tracking-tight">
-                      Portefeuille HÉLIOS — 6.24 MWc
-                    </h3>
-                    <p className="text-xs text-slate-600 font-medium mt-1 leading-relaxed">
-                      Grappe de 15 centrales solaires en toitures et hangars agricoles situées dans des bassins solaires stratégiques du Sud-Ouest.
-                    </p>
+                    <div className="grid grid-cols-1 gap-6">
+                      {/* CARTE PORTEFEUILLE 1 : PROJET HÉLIOS (SOLAIRE PV 6,24 MWc) */}
+                      <div className="bg-white border border-amber-200/80 border-t-4 border-t-amber-500 rounded-3xl p-6 sm:p-7 shadow-sm flex flex-col justify-between hover:border-amber-400 transition-all">
+                        <div>
+                          <div className="flex items-center justify-between gap-2 mb-3">
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-black uppercase tracking-wider bg-amber-100 text-amber-900 border border-amber-300">
+                              <Sun className="w-3.5 h-3.5 text-amber-600" />
+                              Solaire PV • Toitures &amp; Hangars
+                            </span>
+                            <span className="text-xs font-bold text-slate-500">
+                              Vendeur : <strong className="text-slate-800">GREEN INVEST</strong>
+                            </span>
+                          </div>
 
-                    {/* Métriques Hélios */}
-                    <div className="grid grid-cols-3 gap-2.5 my-5">
-                      <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 text-center">
-                        <span className="text-[10px] uppercase tracking-wider font-extrabold text-slate-500 block">
-                          Sites Sécurisés
-                        </span>
-                        <span className="text-lg font-black text-[#0b192c]">15 sites</span>
-                        <span className="text-[10px] font-bold text-slate-400 block">100% PdB</span>
-                      </div>
-                      <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 text-center">
-                        <span className="text-[10px] uppercase tracking-wider font-extrabold text-slate-500 block">
-                          Production Annuelle
-                        </span>
-                        <span className="text-lg font-black text-amber-700">7 036 MWh/an</span>
-                        <span className="text-[10px] font-bold text-slate-400 block">P50: 1 125 kWh/kWc</span>
-                      </div>
-                      <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 text-center">
-                        <span className="text-[10px] uppercase tracking-wider font-extrabold text-slate-500 block">
-                          TRI & Payback
-                        </span>
-                        <span className="text-lg font-black text-emerald-700">12.8 %</span>
-                        <span className="text-[10px] font-bold text-slate-400 block">Payback : 7.4 ans</span>
+                          <h3 className="text-2xl font-black text-[#0b192c] tracking-tight">
+                            Portefeuille <span className="text-amber-600">HÉLIOS</span> — 6.24 MWc
+                          </h3>
+                          <p className="text-xs text-slate-600 font-medium mt-1 leading-relaxed">
+                            Grappe de 15 centrales solaires en toitures et hangars agricoles situées dans des bassins solaires stratégiques du Sud-Ouest.
+                          </p>
+
+                          {/* Métriques Hélios */}
+                          <div className="grid grid-cols-3 gap-2.5 my-5">
+                            <div className="p-3 rounded-2xl bg-amber-50/50 border border-amber-200/70 text-center">
+                              <span className="text-[10px] uppercase tracking-wider font-extrabold text-amber-800/80 block">
+                                Sites Sécurisés
+                              </span>
+                              <span className="text-lg font-black text-[#0b192c]">15 sites</span>
+                              <span className="text-[10px] font-bold text-slate-500 block">100% PdB</span>
+                            </div>
+                            <div className="p-3 rounded-2xl bg-amber-50/50 border border-amber-200/70 text-center">
+                              <span className="text-[10px] uppercase tracking-wider font-extrabold text-amber-800/80 block">
+                                Production Annuelle
+                              </span>
+                              <span className="text-lg font-black text-amber-700">7 036 MWh/an</span>
+                              <span className="text-[10px] font-bold text-slate-500 block">P50: 1 125 kWh/kWc</span>
+                            </div>
+                            <div className="p-3 rounded-2xl bg-amber-50/50 border border-amber-200/70 text-center">
+                              <span className="text-[10px] uppercase tracking-wider font-extrabold text-amber-800/80 block">
+                                TRI &amp; Payback
+                              </span>
+                              <span className="text-lg font-black text-emerald-700">12.8 %</span>
+                              <span className="text-[10px] font-bold text-slate-500 block">Payback : 7.4 ans</span>
+                            </div>
+                          </div>
+
+                          {/* Atouts */}
+                          <ul className="text-xs space-y-2 text-slate-600 font-medium border-t border-amber-100 pt-4">
+                            <li className="flex items-center gap-2">
+                              <Check className="w-4 h-4 text-amber-600 shrink-0" />
+                              <span>15 sites sécurisés (100% PdB signées 20 ans avec exploitants)</span>
+                            </li>
+                            <li className="flex items-center gap-2">
+                              <Check className="w-4 h-4 text-amber-600 shrink-0" />
+                              <span>Devis d&apos;exécution charpente, couverture &amp; raccordement finalisés (3,70 M€)</span>
+                            </li>
+                            <li className="flex items-center gap-2">
+                              <Check className="w-4 h-4 text-amber-600 shrink-0" />
+                              <span>Tarif d&apos;achat CRE S21 sécurisé 20 ans (569 527 € CA An 1 • EBITDA 498 650 €)</span>
+                            </li>
+                          </ul>
+                        </div>
+
+                        <div className="mt-6 pt-4 border-t border-amber-100 flex items-center justify-between gap-3">
+                          <button
+                            onClick={() => navigate('/investisseurs/portefeuille/helios')}
+                            className="px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs transition-colors flex items-center gap-1.5 cursor-pointer shadow-sm"
+                          >
+                            <span>Accès Portefeuille</span>
+                            <ArrowRight className="w-3.5 h-3.5" />
+                          </button>
+
+                          <button
+                            onClick={() => {
+                              setOfferModalTargetPortfolio('helios');
+                              setIsOfferModalOpen(true);
+                            }}
+                            className="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-black text-xs shadow-xs transition-all flex items-center gap-1.5 cursor-pointer active:scale-95"
+                          >
+                            <Coins className="w-4 h-4" />
+                            <span>Faire une offre sur Hélios</span>
+                          </button>
+                        </div>
                       </div>
                     </div>
-
-                    {/* Atouts */}
-                    <ul className="text-xs space-y-2 text-slate-600 font-medium border-t border-slate-100 pt-4">
-                      <li className="flex items-center gap-2">
-                        <Check className="w-4 h-4 text-emerald-600 shrink-0" />
-                        <span>15 sites sécurisés (100% PdB signées 20 ans avec exploitants)</span>
-                      </li>
-                      <li className="flex items-center gap-2">
-                        <Check className="w-4 h-4 text-emerald-600 shrink-0" />
-                        <span>Devis d'exécution charpente, couverture & raccordement finalisés (3,70 M€)</span>
-                      </li>
-                      <li className="flex items-center gap-2">
-                        <Check className="w-4 h-4 text-emerald-600 shrink-0" />
-                        <span>Tarif d'achat CRE S21 sécurisé 20 ans (569 527 € CA An 1 • EBITDA 498 650 €)</span>
-                      </li>
-                    </ul>
                   </div>
-
-                  <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between gap-3">
-                    <button
-                      onClick={() => navigate('/investisseurs/portefeuille/helios')}
-                      className="px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs transition-colors flex items-center gap-1.5 cursor-pointer shadow-sm"
-                    >
-                      <span>Accès Portefeuille</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </button>
-
-                    <button
-                      onClick={() => {
-                        setOfferModalTargetPortfolio('helios');
-                        setIsOfferModalOpen(true);
-                      }}
-                      className="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-black text-xs shadow-xs transition-all flex items-center gap-1.5 cursor-pointer active:scale-95"
-                    >
-                      <Coins className="w-4 h-4" />
-                      <span>Faire une offre sur Hélios</span>
-                    </button>
-                  </div>
-                </div>
                 )}
 
-                {/* CARTE PORTEFEUILLE 2 : PORTEFEUILLE FARADAY (BESS STAND-ALONE 23,0 / 11,5 MW) */}
-                {canAccessFaraday && (
-                <div className="bg-white border border-slate-200 rounded-3xl p-6 sm:p-7 shadow-sm flex flex-col justify-between hover:border-cyan-400 transition-all">
-                  <div>
-                    <div className="flex items-center justify-between gap-2 mb-3">
-                      <span className="px-2.5 py-1 rounded-md text-xs font-black uppercase tracking-wider bg-cyan-50 text-cyan-800 border border-cyan-200">
-                        BESS Stand-Alone • HTA 20 kV
-                      </span>
-                      <span className="text-xs font-bold text-slate-500">
-                        Modèle : <strong className="text-slate-800">Clean Horizon 20 ans</strong>
-                      </span>
-                    </div>
-
-                    <h3 className="text-2xl font-black text-[#0b192c] tracking-tight">
-                      Portefeuille FARADAY — 23,0 / 11,5 MW
-                    </h3>
-                    <p className="text-xs text-slate-600 font-medium mt-1 leading-relaxed">
-                      Grappe consolidée de 23 centrales de stockage par batteries autonomes (CESC Mercury 261) en Nouvelle-Aquitaine, configurée en 1 MW/site par défaut (option 500 kW/site).
-                    </p>
-
-                    {/* Métriques Faraday */}
-                    <div className="grid grid-cols-3 gap-2.5 my-5">
-                      <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 text-center">
-                        <span className="text-[10px] uppercase tracking-wider font-extrabold text-slate-500 block">
-                          Sites Sécurisés
-                        </span>
-                        <span className="text-lg font-black text-[#0b192c]">23 sites</span>
-                        <span className="text-[10px] font-bold text-slate-400 block">Baux 20 ans</span>
+                {/* ========================================================= */}
+                {/* FILIÈRE 2 : STOCKAGE BATTERIES AUTONOMES (BESS)           */}
+                {/* ========================================================= */}
+                {(canAccessFaraday || canAccessEdison) && (
+                  <div className="space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 rounded-2xl bg-gradient-to-r from-cyan-50 via-indigo-50/70 to-white border border-cyan-200/90">
+                      <div className="flex items-center gap-3">
+                        <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-600 to-indigo-600 text-white flex items-center justify-center shadow-xs shrink-0">
+                          <Battery className="w-5 h-5" />
+                        </div>
+                        <div>
+                          <div className="text-[10px] font-black uppercase tracking-widest text-cyan-800">
+                            Filière Stockage Batteries Autonomes (BESS Stand-Alone)
+                          </div>
+                          <h2 className="text-sm sm:text-base font-black text-[#0b192c]">
+                            Centrales BESS HTA 20 kV — Modèle Clean Horizon 20 ans (1 MW / 500 kW)
+                          </h2>
+                        </div>
                       </div>
-                      <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 text-center">
-                        <span className="text-[10px] uppercase tracking-wider font-extrabold text-slate-500 block">
-                          Capacité (2h)
-                        </span>
-                        <span className="text-lg font-black text-cyan-700">48,0 / 24,0 MWh</span>
-                        <span className="text-[10px] font-bold text-slate-400 block">1 MW (défaut) / 500 kW</span>
-                      </div>
-                      <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 text-center">
-                        <span className="text-[10px] uppercase tracking-wider font-extrabold text-slate-500 block">
-                          TRI &amp; DSCR
-                        </span>
-                        <span className="text-lg font-black text-emerald-700">27,1 %</span>
-                        <span className="text-[10px] font-bold text-slate-400 block">DSCR Min 2,42x</span>
-                      </div>
-                    </div>
-
-                    {/* Atouts */}
-                    <ul className="text-xs space-y-2 text-slate-600 font-medium border-t border-slate-100 pt-4">
-                      <li className="flex items-center gap-2">
-                        <Check className="w-4 h-4 text-cyan-600 shrink-0" />
-                        <span>Simulateur 1 MW (23 MW • Loyer 4 k€) vs 500 kW (11,5 MW • Loyer 2 k€)</span>
-                      </li>
-                      <li className="flex items-center gap-2">
-                        <Check className="w-4 h-4 text-cyan-600 shrink-0" />
-                        <span>CAPEX consolidé 7,32 M€ (318,3 k€/site en 1 MW) • Dette Senior 80/20 (12 ans @ 4,30%)</span>
-                      </li>
-                      <li className="flex items-center gap-2">
-                        <Check className="w-4 h-4 text-cyan-600 shrink-0" />
-                        <span>Revenus Clean Horizon 20 ans : 60,31 M€ corrigés • EBITDA 40,69 M€ • TURPE 7</span>
-                      </li>
-                    </ul>
-                  </div>
-
-                  <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between gap-3">
-                    <button
-                      onClick={() => navigate('/investisseurs/portefeuille/faraday')}
-                      className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-700 hover:to-blue-700 text-white font-bold text-xs transition-colors flex items-center gap-1.5 cursor-pointer shadow-sm"
-                    >
-                      <span>Accès Portefeuille</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </button>
-
-                    <button
-                      onClick={() => {
-                        setOfferModalTargetPortfolio('faraday');
-                        setIsOfferModalOpen(true);
-                      }}
-                      className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs shadow-xs transition-all flex items-center gap-1.5 cursor-pointer active:scale-95"
-                    >
-                      <Coins className="w-4 h-4" />
-                      <span>Faire une offre sur Faraday</span>
-                    </button>
-                  </div>
-                </div>
-                )}
-
-                {/* CARTE PORTEFEUILLE 3 : PORTEFEUILLE EDISON (BESS STAND-ALONE 20,0 / 10,0 MW) */}
-                {canAccessEdison && (
-                <div className="bg-white border border-slate-200 rounded-3xl p-6 sm:p-7 shadow-sm flex flex-col justify-between hover:border-indigo-400 transition-all">
-                  <div>
-                    <div className="flex items-center justify-between gap-2 mb-3">
-                      <span className="px-2.5 py-1 rounded-md text-xs font-black uppercase tracking-wider bg-indigo-50 text-indigo-800 border border-indigo-200">
-                        BESS Stand-Alone • HTA 20 kV
-                      </span>
-                      <span className="text-xs font-bold text-slate-500">
-                        Modèle : <strong className="text-slate-800">Clean Horizon 20 ans</strong>
+                      <span className="px-2.5 py-1 rounded-full text-[11px] font-black bg-cyan-100 text-cyan-950 border border-cyan-300">
+                        {(canAccessFaraday ? 1 : 0) + (canAccessEdison ? 1 : 0)} Portefeuilles BESS • 43,0 MW (43 sites)
                       </span>
                     </div>
 
-                    <h3 className="text-2xl font-black text-[#0b192c] tracking-tight">
-                      Portefeuille EDISON — 20,0 / 10,0 MW
-                    </h3>
-                    <p className="text-xs text-slate-600 font-medium mt-1 leading-relaxed">
-                      Grappe consolidée de 20 centrales de stockage par batteries autonomes (CESC Mercury 261) dans le Grand Sud-Ouest, configurée en 1 MW/site par défaut (option 500 kW/site).
-                    </p>
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                      {/* CARTE PORTEFEUILLE 2 : PORTEFEUILLE FARADAY (BESS STAND-ALONE 23,0 / 11,5 MW) */}
+                      {canAccessFaraday && (
+                      <div className="bg-white border border-cyan-200/80 border-t-4 border-t-cyan-500 rounded-3xl p-6 sm:p-7 shadow-sm flex flex-col justify-between hover:border-cyan-400 transition-all">
+                        <div>
+                          <div className="flex items-center justify-between gap-2 mb-3">
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-black uppercase tracking-wider bg-cyan-100 text-cyan-900 border border-cyan-300">
+                              <Battery className="w-3.5 h-3.5 text-cyan-700" />
+                              BESS Stand-Alone • HTA 20 kV
+                            </span>
+                            <span className="text-xs font-bold text-slate-500">
+                              Modèle : <strong className="text-slate-800">Clean Horizon 20 ans</strong>
+                            </span>
+                          </div>
 
-                    {/* Métriques Edison */}
-                    <div className="grid grid-cols-3 gap-2.5 my-5">
-                      <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 text-center">
-                        <span className="text-[10px] uppercase tracking-wider font-extrabold text-slate-500 block">
-                          Sites Sécurisés
-                        </span>
-                        <span className="text-lg font-black text-[#0b192c]">20 sites</span>
-                        <span className="text-[10px] font-bold text-slate-400 block">Baux 20 ans</span>
+                          <h3 className="text-2xl font-black text-[#0b192c] tracking-tight">
+                            Portefeuille <span className="text-cyan-600">FARADAY</span> — 23,0 / 11,5 MW
+                          </h3>
+                          <p className="text-xs text-slate-600 font-medium mt-1 leading-relaxed">
+                            Grappe consolidée de 23 centrales de stockage par batteries autonomes (CESC Mercury 261) en Nouvelle-Aquitaine, configurée en 1 MW/site par défaut (option 500 kW/site).
+                          </p>
+
+                          {/* Métriques Faraday */}
+                          <div className="grid grid-cols-3 gap-2.5 my-5">
+                            <div className="p-3 rounded-2xl bg-cyan-50/50 border border-cyan-200/70 text-center">
+                              <span className="text-[10px] uppercase tracking-wider font-extrabold text-cyan-800/80 block">
+                                Sites Sécurisés
+                              </span>
+                              <span className="text-lg font-black text-[#0b192c]">23 sites</span>
+                              <span className="text-[10px] font-bold text-slate-500 block">Baux 20 ans</span>
+                            </div>
+                            <div className="p-3 rounded-2xl bg-cyan-50/50 border border-cyan-200/70 text-center">
+                              <span className="text-[10px] uppercase tracking-wider font-extrabold text-cyan-800/80 block">
+                                Capacité (2h)
+                              </span>
+                              <span className="text-lg font-black text-cyan-700">48,0 / 24,0 MWh</span>
+                              <span className="text-[10px] font-bold text-slate-500 block">1 MW (défaut) / 500 kW</span>
+                            </div>
+                            <div className="p-3 rounded-2xl bg-cyan-50/50 border border-cyan-200/70 text-center">
+                              <span className="text-[10px] uppercase tracking-wider font-extrabold text-cyan-800/80 block">
+                                TRI &amp; DSCR
+                              </span>
+                              <span className="text-lg font-black text-emerald-700">27,1 %</span>
+                              <span className="text-[10px] font-bold text-slate-500 block">DSCR Min 2,42x</span>
+                            </div>
+                          </div>
+
+                          {/* Atouts */}
+                          <ul className="text-xs space-y-2 text-slate-600 font-medium border-t border-cyan-100 pt-4">
+                            <li className="flex items-center gap-2">
+                              <Check className="w-4 h-4 text-cyan-600 shrink-0" />
+                              <span>Simulateur 1 MW (23 MW • Loyer 4 k€) vs 500 kW (11,5 MW • Loyer 2 k€)</span>
+                            </li>
+                            <li className="flex items-center gap-2">
+                              <Check className="w-4 h-4 text-cyan-600 shrink-0" />
+                              <span>CAPEX consolidé 7,32 M€ (318,3 k€/site en 1 MW) • Dette Senior 80/20 (12 ans @ 4,30%)</span>
+                            </li>
+                            <li className="flex items-center gap-2">
+                              <Check className="w-4 h-4 text-cyan-600 shrink-0" />
+                              <span>Revenus Clean Horizon 20 ans : 60,31 M€ corrigés • EBITDA 40,69 M€ • TURPE 7</span>
+                            </li>
+                          </ul>
+                        </div>
+
+                        <div className="mt-6 pt-4 border-t border-cyan-100 flex items-center justify-between gap-3">
+                          <button
+                            onClick={() => navigate('/investisseurs/portefeuille/faraday')}
+                            className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-700 hover:to-blue-700 text-white font-bold text-xs transition-colors flex items-center gap-1.5 cursor-pointer shadow-sm"
+                          >
+                            <span>Accès Portefeuille</span>
+                            <ArrowRight className="w-3.5 h-3.5" />
+                          </button>
+
+                          <button
+                            onClick={() => {
+                              setOfferModalTargetPortfolio('faraday');
+                              setIsOfferModalOpen(true);
+                            }}
+                            className="px-4 py-2.5 rounded-xl bg-cyan-900 hover:bg-cyan-950 text-white font-black text-xs shadow-xs transition-all flex items-center gap-1.5 cursor-pointer active:scale-95"
+                          >
+                            <Coins className="w-4 h-4" />
+                            <span>Faire une offre sur Faraday</span>
+                          </button>
+                        </div>
                       </div>
-                      <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 text-center">
-                        <span className="text-[10px] uppercase tracking-wider font-extrabold text-slate-500 block">
-                          Capacité (2h)
-                        </span>
-                        <span className="text-lg font-black text-indigo-700">41,8 / 20,9 MWh</span>
-                        <span className="text-[10px] font-bold text-slate-400 block">1 MW (défaut) / 500 kW</span>
+                      )}
+
+                      {/* CARTE PORTEFEUILLE 3 : PORTEFEUILLE EDISON (BESS STAND-ALONE 20,0 / 10,0 MW) */}
+                      {canAccessEdison && (
+                      <div className="bg-white border border-indigo-200/80 border-t-4 border-t-indigo-600 rounded-3xl p-6 sm:p-7 shadow-sm flex flex-col justify-between hover:border-indigo-400 transition-all">
+                        <div>
+                          <div className="flex items-center justify-between gap-2 mb-3">
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-black uppercase tracking-wider bg-indigo-100 text-indigo-900 border border-indigo-300">
+                              <Battery className="w-3.5 h-3.5 text-indigo-700" />
+                              BESS Stand-Alone • HTA 20 kV
+                            </span>
+                            <span className="text-xs font-bold text-slate-500">
+                              Modèle : <strong className="text-slate-800">Clean Horizon 20 ans</strong>
+                            </span>
+                          </div>
+
+                          <h3 className="text-2xl font-black text-[#0b192c] tracking-tight">
+                            Portefeuille <span className="text-indigo-600">EDISON</span> — 20,0 / 10,0 MW
+                          </h3>
+                          <p className="text-xs text-slate-600 font-medium mt-1 leading-relaxed">
+                            Grappe consolidée de 20 centrales de stockage par batteries autonomes (CESC Mercury 261) dans le Grand Sud-Ouest, configurée en 1 MW/site par défaut (option 500 kW/site).
+                          </p>
+
+                          {/* Métriques Edison */}
+                          <div className="grid grid-cols-3 gap-2.5 my-5">
+                            <div className="p-3 rounded-2xl bg-indigo-50/50 border border-indigo-200/70 text-center">
+                              <span className="text-[10px] uppercase tracking-wider font-extrabold text-indigo-800/80 block">
+                                Sites Sécurisés
+                              </span>
+                              <span className="text-lg font-black text-[#0b192c]">20 sites</span>
+                              <span className="text-[10px] font-bold text-slate-500 block">Baux 20 ans</span>
+                            </div>
+                            <div className="p-3 rounded-2xl bg-indigo-50/50 border border-indigo-200/70 text-center">
+                              <span className="text-[10px] uppercase tracking-wider font-extrabold text-indigo-800/80 block">
+                                Capacité (2h)
+                              </span>
+                              <span className="text-lg font-black text-indigo-700">41,8 / 20,9 MWh</span>
+                              <span className="text-[10px] font-bold text-slate-500 block">1 MW (défaut) / 500 kW</span>
+                            </div>
+                            <div className="p-3 rounded-2xl bg-indigo-50/50 border border-indigo-200/70 text-center">
+                              <span className="text-[10px] uppercase tracking-wider font-extrabold text-indigo-800/80 block">
+                                TRI &amp; DSCR
+                              </span>
+                              <span className="text-lg font-black text-emerald-700">27,1 %</span>
+                              <span className="text-[10px] font-bold text-slate-500 block">DSCR Min 2,43x</span>
+                            </div>
+                          </div>
+
+                          {/* Atouts */}
+                          <ul className="text-xs space-y-2 text-slate-600 font-medium border-t border-indigo-100 pt-4">
+                            <li className="flex items-center gap-2">
+                              <Check className="w-4 h-4 text-indigo-600 shrink-0" />
+                              <span>Simulateur 1 MW (20 MW • Loyer 4 k€) vs 500 kW (10 MW • Loyer 2 k€)</span>
+                            </li>
+                            <li className="flex items-center gap-2">
+                              <Check className="w-4 h-4 text-indigo-600 shrink-0" />
+                              <span>CAPEX consolidé 6,37 M€ (318,3 k€/site en 1 MW) • Dette Senior 80/20 (12 ans @ 4,30%)</span>
+                            </li>
+                            <li className="flex items-center gap-2">
+                              <Check className="w-4 h-4 text-indigo-600 shrink-0" />
+                              <span>Revenus Clean Horizon 20 ans : 52,44 M€ corrigés • EBITDA 35,38 M€ • TURPE 7</span>
+                            </li>
+                          </ul>
+                        </div>
+
+                        <div className="mt-6 pt-4 border-t border-indigo-100 flex items-center justify-between gap-3">
+                          <button
+                            onClick={() => navigate('/investisseurs/portefeuille/edison')}
+                            className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 text-white font-bold text-xs transition-colors flex items-center gap-1.5 cursor-pointer shadow-sm"
+                          >
+                            <span>Accès Portefeuille</span>
+                            <ArrowRight className="w-3.5 h-3.5" />
+                          </button>
+
+                          <button
+                            onClick={() => {
+                              setOfferModalTargetPortfolio('edison');
+                              setIsOfferModalOpen(true);
+                            }}
+                            className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-black text-xs shadow-xs transition-all flex items-center gap-1.5 cursor-pointer active:scale-95"
+                          >
+                            <Coins className="w-4 h-4" />
+                            <span>Faire une offre sur Edison</span>
+                          </button>
+                        </div>
                       </div>
-                      <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 text-center">
-                        <span className="text-[10px] uppercase tracking-wider font-extrabold text-slate-500 block">
-                          TRI &amp; DSCR
-                        </span>
-                        <span className="text-lg font-black text-emerald-700">27,1 %</span>
-                        <span className="text-[10px] font-bold text-slate-400 block">DSCR Min 2,43x</span>
-                      </div>
+                      )}
                     </div>
-
-                    {/* Atouts */}
-                    <ul className="text-xs space-y-2 text-slate-600 font-medium border-t border-slate-100 pt-4">
-                      <li className="flex items-center gap-2">
-                        <Check className="w-4 h-4 text-indigo-600 shrink-0" />
-                        <span>Simulateur 1 MW (20 MW • Loyer 4 k€) vs 500 kW (10 MW • Loyer 2 k€)</span>
-                      </li>
-                      <li className="flex items-center gap-2">
-                        <Check className="w-4 h-4 text-indigo-600 shrink-0" />
-                        <span>CAPEX consolidé 6,37 M€ (318,3 k€/site en 1 MW) • Dette Senior 80/20 (12 ans @ 4,30%)</span>
-                      </li>
-                      <li className="flex items-center gap-2">
-                        <Check className="w-4 h-4 text-indigo-600 shrink-0" />
-                        <span>Revenus Clean Horizon 20 ans : 52,44 M€ corrigés • EBITDA 35,38 M€ • TURPE 7</span>
-                      </li>
-                    </ul>
                   </div>
-
-                  <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between gap-3">
-                    <button
-                      onClick={() => navigate('/investisseurs/portefeuille/edison')}
-                      className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 text-white font-bold text-xs transition-colors flex items-center gap-1.5 cursor-pointer shadow-sm"
-                    >
-                      <span>Accès Portefeuille</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </button>
-
-                    <button
-                      onClick={() => {
-                        setOfferModalTargetPortfolio('edison');
-                        setIsOfferModalOpen(true);
-                      }}
-                      className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-black text-xs shadow-xs transition-all flex items-center gap-1.5 cursor-pointer active:scale-95"
-                    >
-                      <Coins className="w-4 h-4" />
-                      <span>Faire une offre sur Edison</span>
-                    </button>
-                  </div>
-                </div>
                 )}
               </div>
             )}

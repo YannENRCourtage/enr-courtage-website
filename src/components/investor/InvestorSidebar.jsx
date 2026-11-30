@@ -313,8 +313,8 @@ export default function InvestorSidebar({
           )}
 
           {/* Section: Portefeuilles en Vente */}
-          <div>
-            <div className="flex items-center justify-between px-3 mb-2">
+          <div className="space-y-3">
+            <div className="flex items-center justify-between px-3">
               <span className="text-[10px] font-extrabold uppercase tracking-widest text-gray-400">
                 Portefeuilles en Vente
               </span>
@@ -323,91 +323,118 @@ export default function InvestorSidebar({
               </span>
             </div>
 
-            <div className="space-y-1.5">
-              {/* Portefeuille HÉLIOS (PV) */}
-              {canSeeHelios && (
+            {/* Sous-groupe PV (Solaire Photovoltaïque) */}
+            {canSeeHelios && (
+              <div className="space-y-1.5 rounded-xl bg-amber-500/[0.06] border border-amber-500/20 p-2">
+                <div className="flex items-center justify-between px-1.5">
+                  <div className="flex items-center gap-1.5">
+                    <Sun className="w-3 h-3 text-amber-400" />
+                    <span className="text-[9px] font-black uppercase tracking-widest text-amber-400">
+                      Solaire Photovoltaïque (PV)
+                    </span>
+                  </div>
+                  <span className="text-[9px] font-mono font-bold text-amber-300/80">1</span>
+                </div>
+
                 <button
                   onClick={() => handleNavigate('/investisseurs/portefeuille/helios')}
-                  className={`w-full text-left p-2.5 rounded-xl transition border cursor-pointer ${
+                  className={`w-full text-left p-2.5 rounded-xl transition border-l-4 border cursor-pointer ${
                     activePage === 'helios'
-                      ? 'bg-amber-500/15 border-amber-500/50 text-white shadow-sm ring-1 ring-amber-500/30'
-                      : 'bg-gray-900/40 border-gray-800/80 text-gray-300 hover:bg-gray-800/60 hover:text-white hover:border-gray-700'
+                      ? 'bg-amber-500/20 border-amber-400 border-l-amber-400 text-white shadow-sm ring-1 ring-amber-400/40'
+                      : 'bg-gray-900/70 border-amber-500/25 border-l-amber-500 text-gray-200 hover:bg-amber-500/10 hover:text-white hover:border-amber-400/50'
                   }`}
                 >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center space-x-2">
-                      <div className="w-6 h-6 rounded-lg bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0">
+                      <div className="w-6 h-6 rounded-lg bg-amber-500/25 text-amber-300 flex items-center justify-center shrink-0">
                         <Sun className="w-3.5 h-3.5" />
                       </div>
-                      <span className="text-xs font-bold text-white">HÉLIOS (PV)</span>
+                      <span className="text-xs font-black text-white">HÉLIOS</span>
                     </div>
-                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-mono">
+                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/25 text-amber-200 font-mono">
                       {heliosStats.powerStr}
                     </span>
                   </div>
-                  <div className="text-[10px] text-gray-400 pl-8 mt-1 flex items-center justify-between">
+                  <div className="text-[10px] text-amber-200/75 pl-8 mt-1 flex items-center justify-between">
                     <span>{heliosStats.label}</span>
-                    <span className="text-amber-400 font-mono text-[9px]">Consulter →</span>
+                    <span className="text-amber-300 font-mono text-[9px] font-bold">Consulter →</span>
                   </div>
                 </button>
-              )}
+              </div>
+            )}
 
-              {/* Portefeuille FARADAY (BESS) */}
-              {canSeeFaraday && (
-                <button
-                  onClick={() => handleNavigate('/investisseurs/portefeuille/faraday')}
-                  className={`w-full text-left p-2.5 rounded-xl transition border cursor-pointer ${
-                    activePage === 'faraday'
-                      ? 'bg-cyan-500/15 border-cyan-500/50 text-white shadow-sm ring-1 ring-cyan-500/30'
-                      : 'bg-gray-900/40 border-gray-800/80 text-gray-300 hover:bg-gray-800/60 hover:text-white hover:border-gray-700'
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center space-x-2">
-                      <div className="w-6 h-6 rounded-lg bg-cyan-500/20 text-cyan-400 flex items-center justify-center shrink-0">
-                        <Battery className="w-3.5 h-3.5" />
-                      </div>
-                      <span className="text-xs font-bold text-white">FARADAY (BESS)</span>
-                    </div>
-                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 font-mono">
-                      {faradayStats.powerStr}
+            {/* Sous-groupe BESS (Stockage Batteries Stand-Alone) */}
+            {(canSeeFaraday || canSeeEdison) && (
+              <div className="space-y-1.5 rounded-xl bg-cyan-500/[0.06] border border-cyan-500/20 p-2">
+                <div className="flex items-center justify-between px-1.5">
+                  <div className="flex items-center gap-1.5">
+                    <Battery className="w-3 h-3 text-cyan-400" />
+                    <span className="text-[9px] font-black uppercase tracking-widest text-cyan-400">
+                      Stockage Batteries (BESS)
                     </span>
                   </div>
-                  <div className="text-[10px] text-gray-400 pl-8 mt-1 flex items-center justify-between">
-                    <span>{faradayStats.label}</span>
-                    <span className="text-cyan-400 font-mono text-[9px]">Consulter →</span>
-                  </div>
-                </button>
-              )}
+                  <span className="text-[9px] font-mono font-bold text-cyan-300/80">
+                    {(canSeeFaraday ? 1 : 0) + (canSeeEdison ? 1 : 0)}
+                  </span>
+                </div>
 
-              {/* Portefeuille EDISON (BESS) */}
-              {canSeeEdison && (
-                <button
-                  onClick={() => handleNavigate('/investisseurs/portefeuille/edison')}
-                  className={`w-full text-left p-2.5 rounded-xl transition border cursor-pointer ${
-                    activePage === 'edison'
-                      ? 'bg-indigo-500/15 border-indigo-500/50 text-white shadow-sm ring-1 ring-indigo-500/30'
-                      : 'bg-gray-900/40 border-gray-800/80 text-gray-300 hover:bg-gray-800/60 hover:text-white hover:border-gray-700'
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center space-x-2">
-                      <div className="w-6 h-6 rounded-lg bg-indigo-500/20 text-indigo-400 flex items-center justify-center shrink-0">
-                        <Battery className="w-3.5 h-3.5" />
+                {/* Portefeuille FARADAY (BESS) */}
+                {canSeeFaraday && (
+                  <button
+                    onClick={() => handleNavigate('/investisseurs/portefeuille/faraday')}
+                    className={`w-full text-left p-2.5 rounded-xl transition border-l-4 border cursor-pointer ${
+                      activePage === 'faraday'
+                        ? 'bg-cyan-500/20 border-cyan-400 border-l-cyan-400 text-white shadow-sm ring-1 ring-cyan-400/40'
+                        : 'bg-gray-900/70 border-cyan-500/25 border-l-cyan-500 text-gray-200 hover:bg-cyan-500/10 hover:text-white hover:border-cyan-400/50'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center space-x-2">
+                        <div className="w-6 h-6 rounded-lg bg-cyan-500/25 text-cyan-300 flex items-center justify-center shrink-0">
+                          <Battery className="w-3.5 h-3.5" />
+                        </div>
+                        <span className="text-xs font-black text-white">FARADAY</span>
                       </div>
-                      <span className="text-xs font-bold text-white">EDISON (BESS)</span>
+                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-cyan-500/25 text-cyan-200 font-mono">
+                        {faradayStats.powerStr}
+                      </span>
                     </div>
-                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 font-mono">
-                      {edisonStats.powerStr}
-                    </span>
-                  </div>
-                  <div className="text-[10px] text-gray-400 pl-8 mt-1 flex items-center justify-between">
-                    <span>{edisonStats.label}</span>
-                    <span className="text-indigo-400 font-mono text-[9px]">Consulter →</span>
-                  </div>
-                </button>
-              )}
-            </div>
+                    <div className="text-[10px] text-cyan-200/75 pl-8 mt-1 flex items-center justify-between">
+                      <span>{faradayStats.label}</span>
+                      <span className="text-cyan-300 font-mono text-[9px] font-bold">Consulter →</span>
+                    </div>
+                  </button>
+                )}
+
+                {/* Portefeuille EDISON (BESS) */}
+                {canSeeEdison && (
+                  <button
+                    onClick={() => handleNavigate('/investisseurs/portefeuille/edison')}
+                    className={`w-full text-left p-2.5 rounded-xl transition border-l-4 border cursor-pointer ${
+                      activePage === 'edison'
+                        ? 'bg-indigo-500/20 border-indigo-400 border-l-indigo-400 text-white shadow-sm ring-1 ring-indigo-400/40'
+                        : 'bg-gray-900/70 border-indigo-500/25 border-l-indigo-500 text-gray-200 hover:bg-indigo-500/10 hover:text-white hover:border-indigo-400/50'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center space-x-2">
+                        <div className="w-6 h-6 rounded-lg bg-indigo-500/25 text-indigo-300 flex items-center justify-center shrink-0">
+                          <Battery className="w-3.5 h-3.5" />
+                        </div>
+                        <span className="text-xs font-black text-white">EDISON</span>
+                      </div>
+                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-500/25 text-indigo-200 font-mono">
+                        {edisonStats.powerStr}
+                      </span>
+                    </div>
+                    <div className="text-[10px] text-indigo-200/75 pl-8 mt-1 flex items-center justify-between">
+                      <span>{edisonStats.label}</span>
+                      <span className="text-indigo-300 font-mono text-[9px] font-bold">Consulter →</span>
+                    </div>
+                  </button>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Section: Propositions & Offres */}
