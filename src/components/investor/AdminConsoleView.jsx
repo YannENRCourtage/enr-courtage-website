@@ -341,7 +341,12 @@ export default function AdminConsoleView({ initialTab = 'users', initialChatEmai
       }
       const pObj = PORTFOLIOS.find((p) => p.id === selectedDataRoomPortfolio) || {
         id: selectedDataRoomPortfolio,
-        name: selectedDataRoomPortfolio === 'faraday' ? 'FARADAY (BESS)' : 'HÉLIOS (PV)',
+        name:
+          selectedDataRoomPortfolio === 'edison'
+            ? 'EDISON (BESS)'
+            : selectedDataRoomPortfolio === 'faraday'
+            ? 'FARADAY (BESS)'
+            : 'HÉLIOS (PV)',
       };
       await downloadOrViewDoc(file, pObj, 'view');
     } catch (err) {
@@ -836,10 +841,11 @@ export default function AdminConsoleView({ initialTab = 'users', initialChatEmai
       uploadedAt: new Date().toISOString(),
     };
 
-    // Association au portefeuille : HÉLIOS, FARADAY ou Global (les deux portefeuilles)
+    // Association au portefeuille : HÉLIOS, FARADAY, EDISON ou Global (les 3 portefeuilles)
     if (selectedDataRoomPortfolio === 'both' || selectedDataRoomPortfolio === 'global') {
       addDocumentToDataRoom('helios', uploadCategory, { ...docPayload, portfolioId: 'helios' });
       addDocumentToDataRoom('faraday', uploadCategory, { ...docPayload, portfolioId: 'faraday' });
+      addDocumentToDataRoom('edison', uploadCategory, { ...docPayload, portfolioId: 'edison' });
     } else {
       addDocumentToDataRoom(selectedDataRoomPortfolio, uploadCategory, docPayload);
     }
@@ -914,6 +920,7 @@ export default function AdminConsoleView({ initialTab = 'users', initialChatEmai
     const allCurrentSites = [
       ...(portfolios.find((p) => p.id === 'helios')?.sites || []),
       ...(portfolios.find((p) => p.id === 'faraday')?.sites || []),
+      ...(portfolios.find((p) => p.id === 'edison')?.sites || []),
     ];
 
     const newItems = rawFiles.map((file, idx) => {
@@ -957,6 +964,7 @@ export default function AdminConsoleView({ initialTab = 'users', initialChatEmai
     let processedCount = 0;
     const heliosBatch = [];
     const faradayBatch = [];
+    const edisonBatch = [];
 
     for (let i = 0; i < total; i++) {
       const item = massUploadFiles[i];
@@ -1039,8 +1047,11 @@ export default function AdminConsoleView({ initialTab = 'users', initialChatEmai
       if (item.portfolioId === 'both' || item.portfolioId === 'global') {
         heliosBatch.push({ ...docPayload, portfolioId: 'helios' });
         faradayBatch.push({ ...docPayload, portfolioId: 'faraday' });
+        edisonBatch.push({ ...docPayload, portfolioId: 'edison' });
       } else if (item.portfolioId === 'faraday') {
         faradayBatch.push(docPayload);
+      } else if (item.portfolioId === 'edison') {
+        edisonBatch.push(docPayload);
       } else {
         heliosBatch.push(docPayload);
       }
@@ -1059,6 +1070,9 @@ export default function AdminConsoleView({ initialTab = 'users', initialChatEmai
     }
     if (faradayBatch.length > 0) {
       addBatchDocumentsToDataRoom('faraday', faradayBatch);
+    }
+    if (edisonBatch.length > 0) {
+      addBatchDocumentsToDataRoom('edison', edisonBatch);
     }
 
     setIsProcessingMassUpload(false);
@@ -1575,14 +1589,15 @@ export default function AdminConsoleView({ initialTab = 'users', initialChatEmai
                             {safeText(inv.email)}
                           </td>
 
-                          {/* Portefeuilles Autorisés (HÉLIOS / FARADAY) */}
+                          {/* Portefeuilles Autorisés (HÉLIOS / FARADAY / EDISON) */}
                           <td className="py-2.5 px-3.5 text-center whitespace-nowrap">
                             {(() => {
                               const allowed = Array.isArray(inv.allowedPortfolios)
                                 ? inv.allowedPortfolios
-                                : ['helios', 'faraday'];
+                                : ['helios', 'faraday', 'edison'];
                               const hasHelios = inv.isAdmin || allowed.includes('helios');
                               const hasFaraday = inv.isAdmin || allowed.includes('faraday');
+                              const hasEdison = inv.isAdmin || allowed.includes('edison');
                               return (
                                 <div className="inline-flex items-center gap-1.5">
                                   <button
@@ -1622,6 +1637,25 @@ export default function AdminConsoleView({ initialTab = 'users', initialChatEmai
                                     }`}
                                   >
                                     🔋 FARADAY
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={inv.isAdmin}
+                                    onClick={() => {
+                                      adminToggleInvestorPortfolioAccess(inv.id, 'edison');
+                                      setUserActionNotice(
+                                        `Accès EDISON ${hasEdison ? 'restreint' : 'accordé'} pour ${inv.name}.`
+                                      );
+                                      setTimeout(() => setUserActionNotice(''), 3000);
+                                    }}
+                                    title={inv.isAdmin ? 'Accès Admin permanent' : `Cliquer pour ${hasEdison ? 'retirer' : 'accorder'} l'accès à EDISON`}
+                                    className={`px-2 py-0.5 rounded-md text-[10px] font-black border transition cursor-pointer disabled:cursor-default ${
+                                      hasEdison
+                                        ? 'bg-indigo-100 text-indigo-900 border-indigo-300'
+                                        : 'bg-slate-100 text-slate-400 border-slate-200 line-through'
+                                    }`}
+                                  >
+                                    ⚡ EDISON
                                   </button>
                                 </div>
                               );
@@ -1826,6 +1860,14 @@ export default function AdminConsoleView({ initialTab = 'users', initialChatEmai
                     }`}
                   >
                     FARADAY (BESS)
+                  </button>
+                  <button
+                    onClick={() => setOfferPortfolioFilter('edison')}
+                    className={`px-3 py-1 rounded-lg transition cursor-pointer ${
+                      offerPortfolioFilter === 'edison' ? 'bg-indigo-100 text-indigo-900 font-black' : 'text-slate-600'
+                    }`}
+                  >
+                    EDISON (BESS)
                   </button>
                 </div>
               </div>
@@ -2148,6 +2190,20 @@ export default function AdminConsoleView({ initialTab = 'users', initialChatEmai
                     >
                       🔋 FARADAY (BESS)
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedDataRoomPortfolio('edison');
+                        if (dataRoomSubTab === 'urbanisme') setDataRoomSubTab('reseau');
+                      }}
+                      className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${
+                        selectedDataRoomPortfolio === 'edison'
+                          ? 'bg-indigo-600 text-white font-black shadow-xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      ⚡ EDISON (BESS)
+                    </button>
                   </div>
 
                   <button
@@ -2262,7 +2318,7 @@ export default function AdminConsoleView({ initialTab = 'users', initialChatEmai
                   )}
 
                   {/* 5. RESEAU (VOLTA BESS ou si présent) */}
-                  {(selectedDataRoomPortfolio === 'volta' || subTabCounts.reseau > 0) && (
+                  {(selectedDataRoomPortfolio === 'faraday' || selectedDataRoomPortfolio === 'edison' || selectedDataRoomPortfolio === 'volta' || subTabCounts.reseau > 0) && (
                     <button
                       type="button"
                       onClick={() => setDataRoomSubTab('reseau')}
@@ -2310,7 +2366,7 @@ export default function AdminConsoleView({ initialTab = 'users', initialChatEmai
                     </span>
                   ) : (
                     <span>
-                      Dossier actif : <strong className="text-slate-800 uppercase">{dataRoomSubTab}</strong> • {selectedDataRoomPortfolio === 'volta' ? 'VOLTA (BESS)' : 'HÉLIOS (PV)'}
+                      Dossier actif : <strong className="text-slate-800 uppercase">{dataRoomSubTab}</strong> • {selectedDataRoomPortfolio === 'faraday' ? 'FARADAY (BESS)' : selectedDataRoomPortfolio === 'edison' ? 'EDISON (BESS)' : 'HÉLIOS (PV)'}
                     </span>
                   )}
                 </div>
@@ -2425,7 +2481,7 @@ export default function AdminConsoleView({ initialTab = 'users', initialChatEmai
 
                       {cat.files.length === 0 ? (
                         <div className="p-6 text-center text-slate-400 bg-white border border-dashed border-slate-200 rounded-xl text-xs">
-                          Aucun document disponible dans ce dossier pour {selectedDataRoomPortfolio === 'volta' ? 'VOLTA' : 'HÉLIOS'}.
+                          Aucun document disponible dans ce dossier pour {selectedDataRoomPortfolio === 'faraday' ? 'FARADAY' : selectedDataRoomPortfolio === 'edison' ? 'EDISON' : 'HÉLIOS'}.
                         </div>
                       ) : (
                         <div className="space-y-2">
@@ -2843,20 +2899,20 @@ export default function AdminConsoleView({ initialTab = 'users', initialChatEmai
           {/* --------------------------------------------------------------- */}
           {activeSection === 'projects' && (
             <div className="space-y-6">
-              {/* Panneau Gestion des Portefeuilles (Activation & Paramètres FARADAY) */}
+              {/* Panneau Gestion des Portefeuilles (Activation & Paramètres HÉLIOS, FARADAY & EDISON) */}
               <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-sm space-y-5">
                 <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
                   <div>
                     <h3 className="text-base font-black text-[#0b192c] uppercase tracking-wider">
-                      Gestion des Portefeuilles & Paramètres Financiers
+                      Gestion des Portefeuilles &amp; Paramètres Financiers
                     </h3>
                     <p className="text-xs text-slate-500 font-medium mt-0.5">
-                      Activez ou désactivez la visibilité d&apos;un portefeuille côté investisseurs et ajustez les paramètres clés de FARADAY (synchronisation immédiate).
+                      Activez ou désactivez la visibilité d&apos;un portefeuille côté investisseurs et ajustez les paramètres clés de FARADAY et EDISON (synchronisation immédiate).
                     </p>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
                   {/* Carte Activation HÉLIOS */}
                   <div className="p-4 rounded-2xl border border-amber-200 bg-amber-50/40 flex flex-col justify-between gap-3">
                     <div className="flex items-start justify-between gap-3">
@@ -2866,7 +2922,7 @@ export default function AdminConsoleView({ initialTab = 'users', initialChatEmai
                           <span className="text-sm font-black text-slate-900">Portefeuille HÉLIOS (PV)</span>
                         </div>
                         <p className="text-xs text-slate-600 mt-1">
-                          15 centrales solaires en toitures & hangars agricoles • 6,24 MWc
+                          15 centrales solaires en toitures &amp; hangars agricoles • 6,24 MWc
                         </p>
                       </div>
                       <button
@@ -2876,7 +2932,7 @@ export default function AdminConsoleView({ initialTab = 'users', initialChatEmai
                             active: portfolioSettings?.helios?.active === false,
                           })
                         }
-                        className={`px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer border ${
+                        className={`px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer border shrink-0 ${
                           portfolioSettings?.helios?.active !== false
                             ? 'bg-emerald-600 text-white border-emerald-600'
                             : 'bg-slate-200 text-slate-600 border-slate-300'
@@ -2893,10 +2949,10 @@ export default function AdminConsoleView({ initialTab = 'users', initialChatEmai
                       <div>
                         <div className="flex items-center gap-2">
                           <span className="w-2.5 h-2.5 rounded-full bg-cyan-600" />
-                          <span className="text-sm font-black text-slate-900">Portefeuille FARADAY (BESS Stand-Alone)</span>
+                          <span className="text-sm font-black text-slate-900">Portefeuille FARADAY (BESS)</span>
                         </div>
                         <p className="text-xs text-slate-600 mt-1">
-                          24 sites HTA 20 kV • 12,0 MW (500 kW) / 24,0 MW (1 MW) • Clean Horizon 20 ans
+                          25 sites HTA 20 kV • 25,0 MW (1 MW) / 12,5 MW (500 kW) • Clean Horizon 20 ans
                         </p>
                       </div>
                       <button
@@ -2906,7 +2962,7 @@ export default function AdminConsoleView({ initialTab = 'users', initialChatEmai
                             active: portfolioSettings?.faraday?.active === false,
                           })
                         }
-                        className={`px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer border ${
+                        className={`px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer border shrink-0 ${
                           portfolioSettings?.faraday?.active !== false
                             ? 'bg-emerald-600 text-white border-emerald-600'
                             : 'bg-slate-200 text-slate-600 border-slate-300'
@@ -2916,7 +2972,19 @@ export default function AdminConsoleView({ initialTab = 'users', initialChatEmai
                       </button>
                     </div>
 
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-cyan-200/70 text-[11px]">
+                    <div className="grid grid-cols-2 gap-2 pt-2 border-t border-cyan-200/70 text-[11px]">
+                      <label className="space-y-1">
+                        <span className="font-bold text-slate-600 block">CAPEX 1 MW (€)</span>
+                        <input
+                          type="number"
+                          step="1000"
+                          value={portfolioSettings?.faraday?.capex1MW ?? 318300}
+                          onChange={(e) =>
+                            adminUpdatePortfolioSettings('faraday', { capex1MW: Number(e.target.value) || 318300 })
+                          }
+                          className="w-full px-2 py-1 rounded-lg bg-white border border-slate-300 font-bold text-slate-900"
+                        />
+                      </label>
                       <label className="space-y-1">
                         <span className="font-bold text-slate-600 block">CAPEX 500 kW (€)</span>
                         <input
@@ -2925,30 +2993,6 @@ export default function AdminConsoleView({ initialTab = 'users', initialChatEmai
                           value={portfolioSettings?.faraday?.capex500kW ?? 229000}
                           onChange={(e) =>
                             adminUpdatePortfolioSettings('faraday', { capex500kW: Number(e.target.value) || 229000 })
-                          }
-                          className="w-full px-2 py-1 rounded-lg bg-white border border-slate-300 font-bold text-slate-900"
-                        />
-                      </label>
-                      <label className="space-y-1">
-                        <span className="font-bold text-slate-600 block">CAPEX 1 MW (€)</span>
-                        <input
-                          type="number"
-                          step="1000"
-                          value={portfolioSettings?.faraday?.capex1MW ?? 438000}
-                          onChange={(e) =>
-                            adminUpdatePortfolioSettings('faraday', { capex1MW: Number(e.target.value) || 438000 })
-                          }
-                          className="w-full px-2 py-1 rounded-lg bg-white border border-slate-300 font-bold text-slate-900"
-                        />
-                      </label>
-                      <label className="space-y-1">
-                        <span className="font-bold text-slate-600 block">Loyer 500 kW (€/an)</span>
-                        <input
-                          type="number"
-                          step="250"
-                          value={portfolioSettings?.faraday?.loyer500kW ?? 2000}
-                          onChange={(e) =>
-                            adminUpdatePortfolioSettings('faraday', { loyer500kW: Number(e.target.value) || 2000 })
                           }
                           className="w-full px-2 py-1 rounded-lg bg-white border border-slate-300 font-bold text-slate-900"
                         />
@@ -2965,6 +3009,99 @@ export default function AdminConsoleView({ initialTab = 'users', initialChatEmai
                           className="w-full px-2 py-1 rounded-lg bg-white border border-slate-300 font-bold text-slate-900"
                         />
                       </label>
+                      <label className="space-y-1">
+                        <span className="font-bold text-slate-600 block">Loyer 500 kW (€/an)</span>
+                        <input
+                          type="number"
+                          step="250"
+                          value={portfolioSettings?.faraday?.loyer500kW ?? 2000}
+                          onChange={(e) =>
+                            adminUpdatePortfolioSettings('faraday', { loyer500kW: Number(e.target.value) || 2000 })
+                          }
+                          className="w-full px-2 py-1 rounded-lg bg-white border border-slate-300 font-bold text-slate-900"
+                        />
+                      </label>
+                    </div>
+                  </div>
+
+                  {/* Carte Activation & Paramètres EDISON */}
+                  <div className="p-4 rounded-2xl border border-indigo-200 bg-indigo-50/40 space-y-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="w-2.5 h-2.5 rounded-full bg-indigo-600" />
+                          <span className="text-sm font-black text-slate-900">Portefeuille EDISON (BESS)</span>
+                        </div>
+                        <p className="text-xs text-slate-600 mt-1">
+                          20 sites HTA 20 kV • 20,0 MW (1 MW) / 10,0 MW (500 kW) • Clean Horizon 20 ans
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          adminUpdatePortfolioSettings('edison', {
+                            active: portfolioSettings?.edison?.active === false,
+                          })
+                        }
+                        className={`px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer border shrink-0 ${
+                          portfolioSettings?.edison?.active !== false
+                            ? 'bg-emerald-600 text-white border-emerald-600'
+                            : 'bg-slate-200 text-slate-600 border-slate-300'
+                        }`}
+                      >
+                        {portfolioSettings?.edison?.active !== false ? '✓ Actif' : 'Désactivé'}
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2 pt-2 border-t border-indigo-200/70 text-[11px]">
+                      <label className="space-y-1">
+                        <span className="font-bold text-slate-600 block">CAPEX 1 MW (€)</span>
+                        <input
+                          type="number"
+                          step="1000"
+                          value={portfolioSettings?.edison?.capex1MW ?? 318300}
+                          onChange={(e) =>
+                            adminUpdatePortfolioSettings('edison', { capex1MW: Number(e.target.value) || 318300 })
+                          }
+                          className="w-full px-2 py-1 rounded-lg bg-white border border-slate-300 font-bold text-slate-900"
+                        />
+                      </label>
+                      <label className="space-y-1">
+                        <span className="font-bold text-slate-600 block">CAPEX 500 kW (€)</span>
+                        <input
+                          type="number"
+                          step="1000"
+                          value={portfolioSettings?.edison?.capex500kW ?? 229000}
+                          onChange={(e) =>
+                            adminUpdatePortfolioSettings('edison', { capex500kW: Number(e.target.value) || 229000 })
+                          }
+                          className="w-full px-2 py-1 rounded-lg bg-white border border-slate-300 font-bold text-slate-900"
+                        />
+                      </label>
+                      <label className="space-y-1">
+                        <span className="font-bold text-slate-600 block">Loyer 1 MW (€/an)</span>
+                        <input
+                          type="number"
+                          step="250"
+                          value={portfolioSettings?.edison?.loyer1MW ?? 4000}
+                          onChange={(e) =>
+                            adminUpdatePortfolioSettings('edison', { loyer1MW: Number(e.target.value) || 4000 })
+                          }
+                          className="w-full px-2 py-1 rounded-lg bg-white border border-slate-300 font-bold text-slate-900"
+                        />
+                      </label>
+                      <label className="space-y-1">
+                        <span className="font-bold text-slate-600 block">Loyer 500 kW (€/an)</span>
+                        <input
+                          type="number"
+                          step="250"
+                          value={portfolioSettings?.edison?.loyer500kW ?? 2000}
+                          onChange={(e) =>
+                            adminUpdatePortfolioSettings('edison', { loyer500kW: Number(e.target.value) || 2000 })
+                          }
+                          className="w-full px-2 py-1 rounded-lg bg-white border border-slate-300 font-bold text-slate-900"
+                        />
+                      </label>
                     </div>
                   </div>
                 </div>
@@ -2976,7 +3113,7 @@ export default function AdminConsoleView({ initialTab = 'users', initialChatEmai
                   <div className="flex items-center gap-2">
                     <span className="w-3 h-3 rounded-full bg-amber-500"></span>
                     <h3 className="text-base font-black text-[#0b192c]">
-                      Portefeuille HÉLIOS — Solaire Toitures & Hangars (PV 6.24 MWc)
+                      Portefeuille HÉLIOS — Solaire Toitures &amp; Hangars (PV 6.24 MWc)
                     </h3>
                   </div>
                 </div>
@@ -2992,13 +3129,29 @@ export default function AdminConsoleView({ initialTab = 'users', initialChatEmai
                   <div className="flex items-center gap-2">
                     <span className="w-3 h-3 rounded-full bg-cyan-600"></span>
                     <h3 className="text-base font-black text-[#0b192c]">
-                      Portefeuille FARADAY — Stockage Batteries Autonome (BESS 12,0 / 24,0 MW • 24 sites)
+                      Portefeuille FARADAY — Stockage Batteries Autonome (BESS 25,0 / 12,5 MW • 25 sites)
                     </h3>
                   </div>
                 </div>
                 <TeaserSitesTable
                   sites={portfolios.find((p) => p.id === 'faraday')?.sites || []}
                   portfolio={portfolios.find((p) => p.id === 'faraday')}
+                />
+              </div>
+
+              {/* Portefeuille EDISON (BESS) */}
+              <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-sm space-y-4">
+                <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+                  <div className="flex items-center gap-2">
+                    <span className="w-3 h-3 rounded-full bg-indigo-600"></span>
+                    <h3 className="text-base font-black text-[#0b192c]">
+                      Portefeuille EDISON — Stockage Batteries Autonome (BESS 20,0 / 10,0 MW • 20 sites)
+                    </h3>
+                  </div>
+                </div>
+                <TeaserSitesTable
+                  sites={portfolios.find((p) => p.id === 'edison')?.sites || []}
+                  portfolio={portfolios.find((p) => p.id === 'edison')}
                 />
               </div>
             </div>
@@ -3163,7 +3316,7 @@ export default function AdminConsoleView({ initialTab = 'users', initialChatEmai
             <form onSubmit={handleUploadDoc} className="space-y-4 text-xs">
               <div>
                 <label className="block font-bold text-slate-700 mb-1">Portefeuille de destination *</label>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   <label
                     className={`p-2.5 rounded-xl border-2 text-center cursor-pointer transition ${
                       selectedDataRoomPortfolio === 'helios'
@@ -3199,7 +3352,26 @@ export default function AdminConsoleView({ initialTab = 'users', initialChatEmai
                       className="sr-only"
                     />
                     <span className="font-black text-slate-900 block text-xs">🔋 FARADAY</span>
-                    <span className="text-[10px] text-slate-500">BESS 12 / 24 MW</span>
+                    <span className="text-[10px] text-slate-500">BESS 25 MW</span>
+                  </label>
+
+                  <label
+                    className={`p-2.5 rounded-xl border-2 text-center cursor-pointer transition ${
+                      selectedDataRoomPortfolio === 'edison'
+                        ? 'border-indigo-500 bg-indigo-50/70'
+                        : 'border-slate-200 bg-slate-50 hover:bg-slate-100'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="uploadPortfolio"
+                      value="edison"
+                      checked={selectedDataRoomPortfolio === 'edison'}
+                      onChange={() => setSelectedDataRoomPortfolio('edison')}
+                      className="sr-only"
+                    />
+                    <span className="font-black text-slate-900 block text-xs">⚡ EDISON</span>
+                    <span className="text-[10px] text-slate-500">BESS 20 MW</span>
                   </label>
 
                   <label
@@ -3217,8 +3389,8 @@ export default function AdminConsoleView({ initialTab = 'users', initialChatEmai
                       onChange={() => setSelectedDataRoomPortfolio('both')}
                       className="sr-only"
                     />
-                    <span className="font-black text-slate-900 block text-xs">🌐 Les 2</span>
-                    <span className="text-[10px] text-slate-500">HÉLIOS & FARADAY</span>
+                    <span className="font-black text-slate-900 block text-xs">🌐 Tous (3)</span>
+                    <span className="text-[10px] text-slate-500">HÉLIOS, FARADAY &amp; EDISON</span>
                   </label>
                 </div>
               </div>

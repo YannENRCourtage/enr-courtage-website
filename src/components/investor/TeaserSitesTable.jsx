@@ -71,7 +71,13 @@ export default function TeaserSitesTable({
 
   const isPv = portfolio?.type === 'PV';
   const portfolioKey = resolvePortfolioKey(portfolio?.id || (isPv ? 'helios' : 'faraday'));
-  const portfolioDisplayName = isPv ? 'HÉLIOS' : (portfolioKey === 'faraday' ? 'FARADAY' : 'VOLTA');
+  const portfolioDisplayName = isPv
+    ? 'HÉLIOS'
+    : portfolioKey === 'edison'
+    ? 'EDISON'
+    : portfolioKey === 'faraday'
+    ? 'FARADAY'
+    : 'VOLTA';
   const isAdmin = currentInvestor?.email?.trim().toLowerCase() === 'y.barberis@enr-courtage.fr';
 
   const currentSold = soldSites?.[portfolioKey] || [];

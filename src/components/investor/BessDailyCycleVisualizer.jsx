@@ -438,9 +438,9 @@ const KEY_MOMENTS = [
   { hour: 19, label: '19h • Pointe Soir (Pic max)', time: '19:00', type: 'discharge' }
 ];
 
-export default function BessDailyCycleVisualizer({ defaultHour = 13, compact = false, isPdf = false }) {
+export default function BessDailyCycleVisualizer({ defaultHour = 13, compact = false, isPdf = false, autoPlay = true }) {
   const [selectedHour, setSelectedHour] = useState(defaultHour);
-  const [isPlaying, setIsPlaying] = useState(false);
+  const [isPlaying, setIsPlaying] = useState(!isPdf && autoPlay);
   const timerRef = useRef(null);
 
   const current = BESS_24H_CYCLE[selectedHour] || BESS_24H_CYCLE[13];

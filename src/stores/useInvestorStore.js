@@ -33,6 +33,7 @@ const isAdminInvestor = (inv) => inv?.email?.trim().toLowerCase() === ADMIN_EMAI
 
 export function resolvePortfolioKey(portfolioId) {
   const s = String(portfolioId || 'helios').toLowerCase();
+  if (s.includes('edison')) return 'edison';
   if (s.includes('faraday') || s.includes('bess')) return 'faraday';
   if (s.includes('volta')) return 'volta';
   return 'helios';
@@ -47,9 +48,21 @@ export const DEFAULT_PORTFOLIO_SETTINGS = {
   faraday: {
     active: true,
     label: 'FARADAY (BESS)',
-    description: '24 sites stockage batteries autonome HTA 20 kV (12,0 MW / 24,0 MW)',
+    description: '25 sites stockage batteries autonome HTA 20 kV (25,0 MW / 12,5 MW)',
     capex500kW: 229000,
-    capex1MW: 438000,
+    capex1MW: 318300,
+    loyer500kW: 2000,
+    loyer1MW: 4000,
+    debtSharePct: 80,
+    loanYears: 12,
+    allInRatePct: 4.30,
+  },
+  edison: {
+    active: true,
+    label: 'EDISON (BESS)',
+    description: '20 sites stockage batteries autonome HTA 20 kV (20,0 MW / 10,0 MW)',
+    capex500kW: 229000,
+    capex1MW: 318300,
     loyer500kW: 2000,
     loyer1MW: 4000,
     debtSharePct: 80,
@@ -469,7 +482,7 @@ export const useInvestorStore = create(
             if (inv.id !== investorId) return inv;
             const currentAllowed = Array.isArray(inv.allowedPortfolios)
               ? inv.allowedPortfolios
-              : ['helios', 'faraday'];
+              : ['helios', 'faraday', 'edison'];
             const exists = currentAllowed.includes(pId);
             const nextAllowed = exists
               ? currentAllowed.filter((x) => x !== pId)
@@ -481,7 +494,7 @@ export const useInvestorStore = create(
               ? (() => {
                   const cur = Array.isArray(state.currentInvestor.allowedPortfolios)
                     ? state.currentInvestor.allowedPortfolios
-                    : ['helios', 'faraday'];
+                    : ['helios', 'faraday', 'edison'];
                   const next = cur.includes(pId) ? cur.filter((x) => x !== pId) : [...cur, pId];
                   return { ...state.currentInvestor, allowedPortfolios: next };
                 })()
@@ -491,10 +504,10 @@ export const useInvestorStore = create(
       },
 
       // Sites state (sold, deleted, custom added by admin, modified by admin)
-      soldSites: { helios: [], faraday: [], volta: [] },
-      deletedSites: { helios: [], faraday: [], volta: [] },
-      customSites: { helios: [], faraday: [], volta: [] },
-      modifiedSites: { helios: {}, faraday: {}, volta: {} },
+      soldSites: { helios: [], faraday: [], edison: [], volta: [] },
+      deletedSites: { helios: [], faraday: [], edison: [], volta: [] },
+      customSites: { helios: [], faraday: [], edison: [], volta: [] },
+      modifiedSites: { helios: {}, faraday: {}, edison: {}, volta: {} },
 
       // Tracking of document downloads by investor email
       userDownloads: {},
@@ -616,10 +629,10 @@ export const useInvestorStore = create(
       },
 
       // Sites marqués comme "Vendu !" par l'administrateur
-      soldSites: { helios: [], faraday: [], volta: [] },
+      soldSites: { helios: [], faraday: [], edison: [], volta: [] },
 
       // Sites supprimés du tableau par l'administrateur
-      deletedSites: { helios: [], faraday: [], volta: [] },
+      deletedSites: { helios: [], faraday: [], edison: [], volta: [] },
 
       // Affectation des documents aux projets : { [docIdentifier]: [siteId1, siteId2] }
       documentSiteAssignments: {
@@ -1303,6 +1316,8 @@ export const useInvestorStore = create(
               portfolioName ||
               (portfolioId === 'faraday'
                 ? 'PORTEFEUILLE FARADAY'
+                : portfolioId === 'edison'
+                ? 'PORTEFEUILLE EDISON'
                 : portfolioId === 'volta'
                 ? 'PROJET VOLTA'
                 : 'PROJET HÉLIOS'),
@@ -2715,16 +2730,25 @@ y.barberis@enr-courtage.fr
         }
 
         // Initialize Data Room, Portfolio Settings & Sites state containers if needed
+        const prevFaraday = state.portfolioSettings?.faraday || {};
+        const migratedFaradayCapex1MW =
+          prevFaraday.capex1MW === 438000 ? 318300 : (prevFaraday.capex1MW ?? DEFAULT_PORTFOLIO_SETTINGS.faraday.capex1MW);
         state.portfolioSettings = {
           helios: { ...DEFAULT_PORTFOLIO_SETTINGS.helios, ...(state.portfolioSettings?.helios || {}) },
-          faraday: { ...DEFAULT_PORTFOLIO_SETTINGS.faraday, ...(state.portfolioSettings?.faraday || {}) },
+          faraday: {
+            ...DEFAULT_PORTFOLIO_SETTINGS.faraday,
+            ...prevFaraday,
+            capex1MW: migratedFaradayCapex1MW,
+            description: DEFAULT_PORTFOLIO_SETTINGS.faraday.description,
+          },
+          edison: { ...DEFAULT_PORTFOLIO_SETTINGS.edison, ...(state.portfolioSettings?.edison || {}) },
         };
         state.deletedDefaultDocs = state.deletedDefaultDocs || {};
         state.customDataRoom = state.customDataRoom || {};
-        state.soldSites = { helios: [], faraday: [], volta: [], ...(state.soldSites || {}) };
-        state.deletedSites = { helios: [], faraday: [], volta: [], ...(state.deletedSites || {}) };
-        state.customSites = { helios: [], faraday: [], volta: [], ...(state.customSites || {}) };
-        state.modifiedSites = { helios: {}, faraday: {}, volta: {}, ...(state.modifiedSites || {}) };
+        state.soldSites = { helios: [], faraday: [], edison: [], volta: [], ...(state.soldSites || {}) };
+        state.deletedSites = { helios: [], faraday: [], edison: [], volta: [], ...(state.deletedSites || {}) };
+        state.customSites = { helios: [], faraday: [], edison: [], volta: [], ...(state.customSites || {}) };
+        state.modifiedSites = { helios: {}, faraday: {}, edison: {}, volta: {}, ...(state.modifiedSites || {}) };
 
         // Safely recover and merge any custom data room files from past storage keys
         try {
@@ -2794,6 +2818,7 @@ y.barberis@enr-courtage.fr
           state.soldSites = {
             helios: (state.soldSites.helios || []).filter((id) => !(state.deletedSites.helios || []).includes(Number(id))),
             faraday: (state.soldSites.faraday || []).filter((id) => !(state.deletedSites.faraday || []).includes(Number(id))),
+            edison: (state.soldSites.edison || []).filter((id) => !(state.deletedSites.edison || []).includes(Number(id))),
             volta: (state.soldSites.volta || []).filter((id) => !(state.deletedSites.volta || []).includes(Number(id))),
           };
         }

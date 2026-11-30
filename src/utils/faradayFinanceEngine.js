@@ -1,11 +1,11 @@
 /**
- * Moteur Financier Clean Horizon (20 ans • 2027-2046) — Portefeuille FARADAY (BESS Stand-Alone)
+ * Moteur Financier Clean Horizon (20 ans • 2027-2046) — Portefeuilles BESS Stand-Alone (FARADAY & EDISON)
  *
- * Paramétrage strict :
- * - Mode de montage : Pour Compte Tiers (500 kW : 229 000 €/site | 1 MW : 438 000 €/site)
- * - Financement : Avec Dette Senior 80% / Fonds Propres 20%, 12 ans (Post-prêt 8 ans), taux 4,30% tout compris
+ * Paramétrage strict (Dossiers Prêteurs 2026-11-30) :
+ * - Configuration 1 (par défaut) : 1 MW / site (2 088 kWh • 8 armoires CESC Mercury 261 • CAPEX 318 300 €/site • Loyer 4 000 €/an)
+ * - Configuration 2 : 500 kW / site (1 044 kWh • 4 armoires CESC Mercury 261 • CAPEX 229 000 €/site • Loyer 2 000 €/an)
+ * - Financement : Dette Senior 80% / Fonds Propres 20%, 12 ans (Post-prêt 8 ans), taux 4,30% tout compris
  * - Modèle de revenus : Clean Horizon Scénario Central 20 ans (1 cycle/jour, rendement AC-AC 88%, dispo 98%, dégradation 1,37%/an, agrégateur 12%)
- * - Loyer foncier bailleur : 2 000 €/an/site (500 kW) ou 4 000 €/an/site (1 MW), indexé +1,5%/an sur 20 ans
  * - TURPE 7 avec bonus stockage CRE (Délibération CRE 2025-227)
  */
 
@@ -61,11 +61,11 @@ export const FARADAY_CONFIGS = {
     nbArmoires: 8,
     label: '1 MW / site',
     shortLabel: '1 MW',
-    capexUnitTiers: 438000, // 438 000 € / site (Pour Compte Tiers 1 MW HTA 20 kV — mutualisation foncier/génie civil)
+    capexUnitTiers: 318300, // 318 300 € / site (Modèle Prêteur 2026-11-30 • 1 MW HTA 20 kV)
     loyerAn1Unit: 4000,     // 4 000 € / an / site sur 20 ans (+1,5%/an)
     maintenanceAn1Unit: 3000,
-    turpeAn1Unit: 19500,    // TURPE 7 HTA 1 MW avec bonus stockage CRE (vs 25 600 € sans bonus)
-    turpeSansBonusUnit: 25600,
+    turpeAn1Unit: 11160,    // TURPE 7 HTA 1 MW avec bonus stockage CRE (vs 15 318 € sans bonus)
+    turpeSansBonusUnit: 15318,
     cfeAnUnit: 1300,        // Exonérée An 1
     taxeFonciereAnUnit: 700,
     architecture: '8 armoires CESC Mercury 261 (125 kW / 261 kWh)',
@@ -130,13 +130,14 @@ function calculateDiscountedPayback(initialInvestment, cashFlows, discountRate =
  * (Modèle Clean Horizon • Pour Compte Tiers • Avec Dette Senior 80/20 sur 12 ans à 4,30%)
  */
 export function computeFaradayModel({
-  powerKw = 500,
-  nbSites = 24,
+  powerKw = 1000,
+  nbSites = 25,
   overrides = {},
+  includeStressTests = true,
 } = {}) {
   const tierKey = Number(powerKw) === 1000 ? 1000 : 500;
   const cfg = FARADAY_CONFIGS[tierKey];
-  const sitesCount = Math.max(1, Number(nbSites) || 24);
+  const sitesCount = Math.max(1, Number(nbSites) || 25);
   const scalePerSite = cfg.powerKw / 500; // 1 for 500 kW, 2 for 1 MW
   const totalScale = scalePerSite * sitesCount;
 
@@ -149,12 +150,15 @@ export function computeFaradayModel({
   const horizonYears = 20;
   const discountRate = 0.07;
 
-  // Paramètres techniques Clean Horizon
+  // Paramètres techniques Clean Horizon (+ surcharges stress-tests)
   const efficiency = 0.88; // 88% AC-AC
   const availability = 0.98; // 98%
   const effDispoCoeff = efficiency * availability; // 86,24%
-  const batteryDegradation = 0.0137; // 1,37%/an
-  const aggregatorFeeRate = 0.12; // 12%
+  const revenueFactor = Number(overrides.revenueFactor ?? 1);
+  const batteryDegradation = Number(overrides.batteryDegradation ?? 0.0137); // 1,37%/an
+  const aggregatorFeeRate = Number(overrides.aggregatorFeeRate ?? 0.12); // 12%
+  const opexFactor = Number(overrides.opexFactor ?? 1);
+  const turpeAn1Unit = Number(overrides.turpeAn1Unit ?? cfg.turpeAn1Unit);
   const opexInflation = 0.015; // +1,5%/an
 
   const totalPowerMw = (cfg.powerKw * sitesCount) / 1000;
@@ -177,23 +181,23 @@ export function computeFaradayModel({
     const capDeg = Math.pow(1 - batteryDegradation, t - 1);
 
     // 1. Revenus bruts par pilier Clean Horizon
-    const tradingBrut = ch.trading * totalScale;
-    const afrrCapBrut = ch.afrrCap * totalScale;
-    const afrrEnergyBrut = ch.afrrEnergy * totalScale;
-    const capacityMechBrut = ch.capacityMech * totalScale;
+    const tradingBrut = ch.trading * totalScale * revenueFactor;
+    const afrrCapBrut = ch.afrrCap * totalScale * revenueFactor;
+    const afrrEnergyBrut = ch.afrrEnergy * totalScale * revenueFactor;
+    const capacityMechBrut = ch.capacityMech * totalScale * revenueFactor;
     const caBrut = tradingBrut + afrrCapBrut + afrrEnergyBrut + capacityMechBrut;
 
     // 2. Revenus nets corrigés (Dispo 98% × Rendement 88% × Vieillissement 1,37%/an)
     const caCorrige = caBrut * effDispoCoeff * capDeg;
 
     // 3. OPEX détaillés
-    const maintenance = cfg.maintenanceAn1Unit * sitesCount * infl;
-    const assurance = assuranceAn1Unit * sitesCount * infl;
+    const maintenance = cfg.maintenanceAn1Unit * sitesCount * infl * opexFactor;
+    const assurance = assuranceAn1Unit * sitesCount * infl * opexFactor;
     const fraisAgregateur = caCorrige * aggregatorFeeRate;
-    const turpe7 = cfg.turpeAn1Unit * sitesCount * infl;
-    const loyer = loyerAn1Unit * sitesCount * infl;
-    const cfe = t === 1 ? 0 : cfg.cfeAnUnit * sitesCount * infl;
-    const taxeFonciere = cfg.taxeFonciereAnUnit * sitesCount * infl;
+    const turpe7 = turpeAn1Unit * sitesCount * infl * opexFactor;
+    const loyer = loyerAn1Unit * sitesCount * infl * opexFactor;
+    const cfe = t === 1 ? 0 : cfg.cfeAnUnit * sitesCount * infl * opexFactor;
+    const taxeFonciere = cfg.taxeFonciereAnUnit * sitesCount * infl * opexFactor;
     const opexTotal = maintenance + assurance + fraisAgregateur + turpe7 + loyer + cfe + taxeFonciere;
 
     // 4. EBITDA
@@ -212,6 +216,7 @@ export function computeFaradayModel({
     const ebt = ebit - interets;
     const is = calculateIS(ebt);
     const isNonLevier = calculateIS(ebit);
+    const resultatNet = ebt - is;
 
     const cfads = ebitda - is;
     const cashflow = cfads - serviceDette; // FCFE
@@ -219,6 +224,7 @@ export function computeFaradayModel({
     runningTreasury += cashflow;
 
     const dscr = t <= loanYears && serviceDette > 0 ? cfads / serviceDette : null;
+    const icr = t <= loanYears && interets > 0 ? ebit / interets : null;
 
     rows.push({
       year: ch.calendarYear,
@@ -236,11 +242,13 @@ export function computeFaradayModel({
       interets: Math.round(interets),
       principal: Math.round(principal),
       is: Math.round(is),
+      resultatNet: Math.round(resultatNet),
       cfads: Math.round(cfads),
       cashflow: Math.round(cashflow),
       fcff: Math.round(fcff),
       cumul: Math.round(runningTreasury),
       dscr,
+      icr,
       turpe7: Math.round(turpe7),
       loyer: Math.round(loyer),
     });
@@ -250,8 +258,11 @@ export function computeFaradayModel({
 
   const loanRows = rows.filter((r) => r.dscr !== null);
   const dscrValues = loanRows.map((r) => r.dscr);
+  const icrValues = loanRows.filter((r) => r.icr !== null).map((r) => r.icr);
   const dscrMin = dscrValues.length > 0 ? Math.min(...dscrValues) : 0;
   const dscrMoyen = dscrValues.length > 0 ? dscrValues.reduce((a, b) => a + b, 0) / dscrValues.length : 0;
+  const icrMin = icrValues.length > 0 ? Math.min(...icrValues) : 0;
+  const compliantLoanYears = dscrValues.filter((v) => v >= 1.2).length;
 
   const vanCfadsLoan = npv(allInRate, loanRows.map((r) => r.cfads));
   const vanCfadsLife = npv(allInRate, rows.map((r) => r.cfads));
@@ -307,7 +318,81 @@ export function computeFaradayModel({
   ];
 
   // Gain TURPE 7 annuel consolidé (Bonus stockage CRE 2025-227)
-  const turpeGainAn1 = (cfg.turpeSansBonusUnit - cfg.turpeAn1Unit) * sitesCount;
+  const turpeGainAn1 = (cfg.turpeSansBonusUnit - turpeAn1Unit) * sitesCount;
+
+  const totals20y = {
+    caBrut: totalBrut20y,
+    caCorrige: sum('ca'),
+    opex: sum('opex'),
+    ebitda: sum('ebitda'),
+    resultatNet: sum('resultatNet'),
+    serviceDette: sum('dette'),
+    cashflow: sum('cashflow'),
+    tresoreriePostPret: rows.filter((r) => r.yearIndex > loanYears).reduce((a, r) => a + r.cashflow, 0),
+  };
+
+  let stressTests = [];
+  let safetyMargins = null;
+
+  if (includeStressTests) {
+    const runScenario = (label, scenarioOverrides = {}, isBase = false) => {
+      const m = isBase
+        ? { dscrMin, dscrMoyen, triProjet, vanProjet: Math.round(vanProjet), totals20y }
+        : computeFaradayModel({
+            powerKw: tierKey,
+            nbSites: sitesCount,
+            overrides: { ...overrides, ...scenarioOverrides },
+            includeStressTests: false,
+          });
+      return {
+        label,
+        isBase,
+        dscrMin: m.dscrMin,
+        dscrMoyen: m.dscrMoyen,
+        triProjet: m.triProjet,
+        vanProjet: m.vanProjet,
+        cashflowCumule: m.totals20y.cashflow,
+      };
+    };
+
+    const turpeSansBonusLabel = new Intl.NumberFormat('fr-FR').format(cfg.turpeSansBonusUnit);
+    stressTests = [
+      runScenario('1. Cas de Base (Scénario Central Clean Horizon)', {}, true),
+      runScenario('2. Cas Bas — Revenus Marché -15 %', { revenueFactor: 0.85 }),
+      runScenario('3. Cas Haut — Revenus Marché +15 %', { revenueFactor: 1.15 }),
+      runScenario('4. Stress-Test Vieillissement Batterie (2,00 % / an)', { batteryDegradation: 0.02 }),
+      runScenario(`5. Stress-Test Sans Bonus TURPE 7 (Tarif standard ${turpeSansBonusLabel} €/site)`, { turpeAn1Unit: cfg.turpeSansBonusUnit }),
+      runScenario('6. Stress-Test Commission Agrégateur à 15 % & OPEX +15 %', { aggregatorFeeRate: 0.15, opexFactor: 1.15 }),
+      runScenario('7. Stress-Test Hausse Taux d\'Intérêt Bancaire (+100 bps)', { allInRatePct: allInRatePct + 1.0 }),
+      runScenario('8. Stress Combiné Sévère (Revenus -15 % + Sans Bonus TURPE 7)', { revenueFactor: 0.85, turpeAn1Unit: cfg.turpeSansBonusUnit }),
+    ];
+
+    // Calcul des marges de sécurité (baisse revenus tolérée avant DSCR = 1,10x et DSCR = 1,00x)
+    const findRevenueDropForDscr = (targetDscr) => {
+      let lo = 0.2;
+      let hi = 1.0;
+      for (let i = 0; i < 24; i++) {
+        const mid = (lo + hi) / 2;
+        const m = computeFaradayModel({
+          powerKw: tierKey,
+          nbSites: sitesCount,
+          overrides: { ...overrides, revenueFactor: mid },
+          includeStressTests: false,
+        });
+        if (m.dscrMin >= targetDscr) hi = mid;
+        else lo = mid;
+      }
+      return -((1 - (lo + hi) / 2) * 100);
+    };
+
+    safetyMargins = {
+      dropBeforeDscr110Pct: findRevenueDropForDscr(1.1),
+      dropBeforeDscr100Pct: findRevenueDropForDscr(1.0),
+      baseDscrMin: dscrMin,
+      compliantLoanYears,
+      loanYears,
+    };
+  }
 
   return {
     powerKw: cfg.powerKw,
@@ -348,19 +433,15 @@ export function computeFaradayModel({
     vanEquity: Math.round(vanEquity),
     dscrMin,
     dscrMoyen,
+    icrMin,
     llcr,
     plcr,
+    compliantLoanYears,
     isBankCompliant: dscrMin >= 1.2,
     pillarsAn1,
     rows,
-    totals20y: {
-      caBrut: totalBrut20y,
-      caCorrige: sum('ca'),
-      opex: sum('opex'),
-      ebitda: sum('ebitda'),
-      serviceDette: sum('dette'),
-      cashflow: sum('cashflow'),
-      tresoreriePostPret: rows.filter((r) => r.yearIndex > loanYears).reduce((a, r) => a + r.cashflow, 0),
-    },
+    totals20y,
+    stressTests,
+    safetyMargins,
   };
 }

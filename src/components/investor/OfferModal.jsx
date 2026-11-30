@@ -88,25 +88,29 @@ export default function OfferModal({
     submitOffer,
     modifyOffer,
     investorCounterOffer,
-    soldSites = { helios: [], faraday: [] },
-    deletedSites = { helios: [], faraday: [] },
-    customSites = { helios: [], faraday: [] },
+    soldSites = { helios: [], faraday: [], edison: [] },
+    deletedSites = { helios: [], faraday: [], edison: [] },
+    customSites = { helios: [], faraday: [], edison: [] },
   } = useInvestorStore();
 
   // Wizard Step: 1 = Périmètre & Projets, 2 = Tarif / Montant, 3 = Jalonnements
   const [currentStep, setCurrentStep] = useState(1);
 
-  // Target Portfolio ID resolution (HÉLIOS or FARADAY)
+  // Target Portfolio ID resolution (HÉLIOS, FARADAY or EDISON)
   const resolvedPortfolioId =
-    existingOffer?.portfolioId === 'faraday' ||
-    portfolio?.id === 'faraday' ||
-    defaultPortfolioId === 'faraday'
+    existingOffer?.portfolioId === 'edison' ||
+    portfolio?.id === 'edison' ||
+    defaultPortfolioId === 'edison'
+      ? 'edison'
+      : existingOffer?.portfolioId === 'faraday' ||
+        portfolio?.id === 'faraday' ||
+        defaultPortfolioId === 'faraday'
       ? 'faraday'
       : 'helios';
 
   // Form State
   const [targetPortfolio, setTargetPortfolio] = useState(resolvedPortfolioId);
-  const [selectedPowerKw, setSelectedPowerKw] = useState(defaultPowerKw === 1000 ? 1000 : 500);
+  const [selectedPowerKw, setSelectedPowerKw] = useState(defaultPowerKw === 500 ? 500 : 1000);
   const [offerType, setOfferType] = useState('total');
   const [localSelectedSiteIds, setLocalSelectedSiteIds] = useState([]);
   const [siteSearchTerm, setSiteSearchTerm] = useState('');
@@ -126,8 +130,10 @@ export default function OfferModal({
   // Retrieve base raw sites
   const heliosBaseSites = useMemo(() => PORTFOLIOS.find((p) => p.id === 'helios')?.sites || [], []);
   const faradayBaseSites = useMemo(() => PORTFOLIOS.find((p) => p.id === 'faraday')?.sites || [], []);
+  const edisonBaseSites = useMemo(() => PORTFOLIOS.find((p) => p.id === 'edison')?.sites || [], []);
 
   const isLockedPortfolio = Boolean(portfolio?.id || (defaultPortfolioId && defaultPortfolioId !== 'both') || existingOffer);
+  const isTargetBess = targetPortfolio === 'faraday' || targetPortfolio === 'edison';
 
   // Dynamic Portfolio stats calculations (accounting for deleted and sold sites)
   const heliosStats = useMemo(() => {
@@ -164,7 +170,29 @@ export default function OfferModal({
     };
   }, [faradayBaseSites, soldSites, deletedSites, customSites, selectedPowerKw]);
 
-  const targetStats = targetPortfolio === 'faraday' ? faradayStats : heliosStats;
+  const edisonStats = useMemo(() => {
+    const curSold = Array.isArray(soldSites?.edison) ? soldSites.edison : [];
+    const curDel = Array.isArray(deletedSites?.edison) ? deletedSites.edison : [];
+    const curCust = Array.isArray(customSites?.edison) ? customSites.edison : [];
+    const all = [...edisonBaseSites, ...curCust].filter((s) => !curDel.includes(s.id));
+    const active = all.filter((s) => !curSold.includes(s.id));
+    const totalKw = active.length * selectedPowerKw;
+    const powerStr = `${(totalKw / 1000).toFixed(1).replace('.', ',')} MW`;
+    return {
+      name: 'Portefeuille EDISON (BESS)',
+      count: active.length,
+      powerStr,
+      label: `${powerStr} (${selectedPowerKw === 1000 ? '1 MW' : '500 kW'}/site) sur ${active.length} site${active.length > 1 ? 's' : ''}`,
+      icon: '⚡',
+    };
+  }, [edisonBaseSites, soldSites, deletedSites, customSites, selectedPowerKw]);
+
+  const targetStats =
+    targetPortfolio === 'edison'
+      ? edisonStats
+      : targetPortfolio === 'faraday'
+      ? faradayStats
+      : heliosStats;
 
   // Initialize or reset ONLY when modal opens
   useEffect(() => {
@@ -185,7 +213,7 @@ export default function OfferModal({
 
       setTargetPortfolio(resolvedPortfolioId);
       setSelectedPowerKw(
-        existingOffer?.selectedPowerKw === 1000 || defaultPowerKw === 1000 ? 1000 : 500
+        existingOffer?.selectedPowerKw === 500 || defaultPowerKw === 500 ? 500 : 1000
       );
 
       if (existingOffer) {
@@ -194,13 +222,18 @@ export default function OfferModal({
         const targetAmt = existingOffer.counterAmountEur || existingOffer.amountEur || '';
         setAmountEur(targetAmt ? formatThousands(targetAmt) : '');
 
-        const isFar = existingOffer.portfolioId === 'faraday';
-        const pSites = isFar ? faradayBaseSites : heliosBaseSites;
+        const isBessExisting = existingOffer.portfolioId === 'faraday' || existingOffer.portfolioId === 'edison';
+        const pSites =
+          existingOffer.portfolioId === 'edison'
+            ? edisonBaseSites
+            : existingOffer.portfolioId === 'faraday'
+            ? faradayBaseSites
+            : heliosBaseSites;
         const offSites = (existingOffer.offerType === 'partial' && Array.isArray(existingOffer.selectedSiteIds))
           ? pSites.filter((s) => existingOffer.selectedSiteIds.includes(s.id))
           : pSites;
-        const capKw = isFar
-          ? offSites.length * (existingOffer.selectedPowerKw || 500)
+        const capKw = isBessExisting
+          ? offSites.length * (existingOffer.selectedPowerKw || 1000)
           : offSites.reduce((sum, s) => sum + (Number(s.kwc) || 315), 0);
         const capMw = capKw / 1000;
 
@@ -240,21 +273,37 @@ export default function OfferModal({
         setMilestones(INITIAL_STANDARD_MILESTONES.map((m) => ({ ...m, selected: false, comment: '' })));
       }
     }
-  }, [isOpen, existingOffer, selectedSiteIds, heliosBaseSites, faradayBaseSites, resolvedPortfolioId, defaultPowerKw]);
+  }, [isOpen, existingOffer, selectedSiteIds, heliosBaseSites, faradayBaseSites, edisonBaseSites, resolvedPortfolioId, defaultPowerKw]);
 
   // Compute available active sites for active portfolio
   const availableSites = useMemo(() => {
-    const pKey = targetPortfolio === 'faraday' ? 'faraday' : 'helios';
+    const pKey =
+      targetPortfolio === 'edison'
+        ? 'edison'
+        : targetPortfolio === 'faraday'
+        ? 'faraday'
+        : 'helios';
+    const isBessKey = pKey === 'faraday' || pKey === 'edison';
     const curSold = Array.isArray(soldSites?.[pKey]) ? soldSites[pKey] : [];
     const curDel = Array.isArray(deletedSites?.[pKey]) ? deletedSites[pKey] : [];
     const curCust = Array.isArray(customSites?.[pKey]) ? customSites[pKey] : [];
-    const base = pKey === 'faraday' ? faradayBaseSites : heliosBaseSites;
+    const base =
+      pKey === 'edison'
+        ? edisonBaseSites
+        : pKey === 'faraday'
+        ? faradayBaseSites
+        : heliosBaseSites;
 
     const list = [...base, ...curCust].map((s) => ({
       ...s,
-      kw: pKey === 'faraday' ? selectedPowerKw : s.kw,
+      kw: isBessKey ? selectedPowerKw : s.kw,
       portfolioId: pKey,
-      portfolioName: pKey === 'faraday' ? 'FARADAY (BESS)' : 'HÉLIOS (PV)',
+      portfolioName:
+        pKey === 'edison'
+          ? 'EDISON (BESS)'
+          : pKey === 'faraday'
+          ? 'FARADAY (BESS)'
+          : 'HÉLIOS (PV)',
     }));
 
     return list.filter((site) => {
@@ -263,7 +312,7 @@ export default function OfferModal({
       if (curSold.includes(site.id)) return false;
       return true;
     });
-  }, [targetPortfolio, heliosBaseSites, faradayBaseSites, deletedSites, soldSites, customSites, selectedPowerKw]);
+  }, [targetPortfolio, heliosBaseSites, faradayBaseSites, edisonBaseSites, deletedSites, soldSites, customSites, selectedPowerKw]);
 
   // Filter sites for search inside partial selection
   const filteredModalSites = useMemo(() => {
@@ -286,11 +335,11 @@ export default function OfferModal({
     return availableSites.filter((s) => localSelectedSiteIds.includes(s.id));
   }, [availableSites, offerType, localSelectedSiteIds]);
 
-  const unitLabel = targetPortfolio === 'faraday' ? 'MW' : 'MWc';
+  const unitLabel = isTargetBess ? 'MW' : 'MWc';
 
   const totalSelectedMw = useMemo(() => {
     if (!selectedSitesList || selectedSitesList.length === 0) return 0;
-    if (targetPortfolio === 'faraday') {
+    if (isTargetBess) {
       return (selectedSitesList.length * selectedPowerKw) / 1000;
     }
     const totalKwOrKwc = selectedSitesList.reduce((sum, s) => {
@@ -298,7 +347,7 @@ export default function OfferModal({
       return sum + p;
     }, 0);
     return totalKwOrKwc / 1000;
-  }, [selectedSitesList, targetPortfolio, selectedPowerKw]);
+  }, [selectedSitesList, isTargetBess, selectedPowerKw]);
 
   const numericAmount = parseThousands(amountEur);
 
@@ -556,7 +605,9 @@ export default function OfferModal({
 
     try {
       const pName =
-        targetPortfolio === 'faraday'
+        targetPortfolio === 'edison'
+          ? `Portefeuille EDISON (BESS ${selectedPowerKw === 1000 ? '1 MW' : '500 kW'}/site • ${totalSelectedMw.toFixed(1).replace('.', ',')} MW)`
+          : targetPortfolio === 'faraday'
           ? `Portefeuille FARADAY (BESS ${selectedPowerKw === 1000 ? '1 MW' : '500 kW'}/site • ${totalSelectedMw.toFixed(1).replace('.', ',')} MW)`
           : 'Portefeuille HÉLIOS (PV)';
 
@@ -566,7 +617,7 @@ export default function OfferModal({
       const offerData = {
         portfolioId: targetPortfolio,
         portfolioName: pName,
-        selectedPowerKw: targetPortfolio === 'faraday' ? selectedPowerKw : null,
+        selectedPowerKw: isTargetBess ? selectedPowerKw : null,
         offerType,
         selectedSiteIds: offerType === 'total' ? [] : localSelectedSiteIds,
         selectedSitesCount: sitesToIncludeCount,
@@ -810,7 +861,9 @@ export default function OfferModal({
 
                   {isLockedPortfolio ? (
                     <div className={`p-4 rounded-2xl border shadow-xs ${
-                      targetPortfolio === 'faraday'
+                      targetPortfolio === 'edison'
+                        ? 'bg-indigo-50/80 border-indigo-300 text-slate-900'
+                        : targetPortfolio === 'faraday'
                         ? 'bg-cyan-50/80 border-cyan-300 text-slate-900'
                         : 'bg-amber-50/80 border-amber-300 text-slate-900'
                     }`}>
@@ -819,7 +872,11 @@ export default function OfferModal({
                           <span className="text-2xl">{targetStats.icon}</span>
                           <div>
                             <div className={`text-[10px] font-black uppercase tracking-wider ${
-                              targetPortfolio === 'faraday' ? 'text-cyan-800' : 'text-amber-800'
+                              targetPortfolio === 'edison'
+                                ? 'text-indigo-800'
+                                : targetPortfolio === 'faraday'
+                                ? 'text-cyan-800'
+                                : 'text-amber-800'
                             }`}>
                               Portefeuille Sélectionné
                             </div>
@@ -829,7 +886,9 @@ export default function OfferModal({
                           </div>
                         </div>
                         <span className={`px-2.5 py-1 rounded-full text-[10px] font-mono font-bold border ${
-                          targetPortfolio === 'faraday'
+                          targetPortfolio === 'edison'
+                            ? 'bg-indigo-100 text-indigo-800 border-indigo-200'
+                            : targetPortfolio === 'faraday'
                             ? 'bg-cyan-100 text-cyan-800 border-cyan-200'
                             : 'bg-amber-100 text-amber-800 border-amber-200'
                         }`}>
@@ -838,21 +897,21 @@ export default function OfferModal({
                       </div>
                     </div>
                   ) : (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                       <button
                         type="button"
                         onClick={() => {
                           setTargetPortfolio('helios');
                           setLocalSelectedSiteIds([]);
                         }}
-                        className={`p-3.5 rounded-2xl border text-left transition cursor-pointer ${
+                        className={`p-3 rounded-2xl border text-left transition cursor-pointer ${
                           targetPortfolio === 'helios'
                             ? 'bg-amber-50/80 border-amber-400 shadow-sm ring-1 ring-amber-300'
                             : 'bg-slate-50 border-slate-200 hover:bg-slate-100'
                         }`}
                       >
-                        <div className="flex items-center gap-2">
-                          <span className="text-lg">☀️</span>
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-base">☀️</span>
                           <span className="text-xs font-black text-slate-900">HÉLIOS (PV)</span>
                         </div>
                         <div className="text-[11px] text-slate-600 mt-1">{heliosStats.label}</div>
@@ -864,61 +923,91 @@ export default function OfferModal({
                           setTargetPortfolio('faraday');
                           setLocalSelectedSiteIds([]);
                         }}
-                        className={`p-3.5 rounded-2xl border text-left transition cursor-pointer ${
+                        className={`p-3 rounded-2xl border text-left transition cursor-pointer ${
                           targetPortfolio === 'faraday'
                             ? 'bg-cyan-50/80 border-cyan-400 shadow-sm ring-1 ring-cyan-300'
                             : 'bg-slate-50 border-slate-200 hover:bg-slate-100'
                         }`}
                       >
-                        <div className="flex items-center gap-2">
-                          <span className="text-lg">🔋</span>
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-base">🔋</span>
                           <span className="text-xs font-black text-slate-900">FARADAY (BESS)</span>
                         </div>
                         <div className="text-[11px] text-slate-600 mt-1">{faradayStats.label}</div>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setTargetPortfolio('edison');
+                          setLocalSelectedSiteIds([]);
+                        }}
+                        className={`p-3 rounded-2xl border text-left transition cursor-pointer ${
+                          targetPortfolio === 'edison'
+                            ? 'bg-indigo-50/80 border-indigo-400 shadow-sm ring-1 ring-indigo-300'
+                            : 'bg-slate-50 border-slate-200 hover:bg-slate-100'
+                        }`}
+                      >
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-base">⚡</span>
+                          <span className="text-xs font-black text-slate-900">EDISON (BESS)</span>
+                        </div>
+                        <div className="text-[11px] text-slate-600 mt-1">{edisonStats.label}</div>
                       </button>
                     </div>
                   )}
                 </div>
 
-                {/* Choix de configuration 500 kW vs 1 MW pour FARADAY */}
-                {targetPortfolio === 'faraday' && (
-                  <div className="p-3.5 rounded-2xl bg-cyan-50/60 border border-cyan-200 space-y-2">
-                    <label className="block text-xs font-black text-cyan-950">
-                      Configuration unitaire retenue sur FARADAY (500 kW vs 1 MW / site) *
-                    </label>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
-                      <button
-                        type="button"
-                        onClick={() => setSelectedPowerKw(500)}
-                        className={`p-3 rounded-xl border-2 text-left transition cursor-pointer ${
-                          selectedPowerKw === 500
-                            ? 'bg-white border-cyan-500 text-slate-900 shadow-xs'
-                            : 'bg-white/60 border-slate-200 text-slate-600 hover:bg-white'
-                        }`}
-                      >
-                        <div className="font-black text-slate-900">Option A — 500 kW / site</div>
-                        <div className="text-[11px] text-slate-500 mt-0.5">
-                          12,0 MW total • Loyer 2 000 €/an/site • CAPEX 229 k€/site
-                        </div>
-                      </button>
+                {/* Choix de configuration 1 MW (Option 1 - Défaut) vs 500 kW (Option 2) pour FARADAY & EDISON */}
+                {isTargetBess && (() => {
+                  const pSet = portfolioSettings?.[targetPortfolio] || {};
+                  const c1Mw = pSet.capex1MW ?? 318300;
+                  const c500 = pSet.capex500kW ?? 229000;
+                  const l1Mw = pSet.loyer1MW ?? 4000;
+                  const l500 = pSet.loyer500kW ?? 2000;
+                  const sitesN = availableSites.length || (targetPortfolio === 'edison' ? 20 : 25);
+                  const mw1 = (sitesN * 1.0).toFixed(1).replace('.', ',');
+                  const mw500 = (sitesN * 0.5).toFixed(1).replace('.', ',');
+                  const pLabel = targetPortfolio === 'edison' ? 'EDISON' : 'FARADAY';
+                  return (
+                    <div className="p-3.5 rounded-2xl bg-cyan-50/60 border border-cyan-200 space-y-2">
+                      <label className="block text-xs font-black text-cyan-950">
+                        Configuration unitaire retenue sur {pLabel} (1 MW vs 500 kW / site) *
+                      </label>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedPowerKw(1000)}
+                          className={`p-3 rounded-xl border-2 text-left transition cursor-pointer ${
+                            selectedPowerKw === 1000
+                              ? 'bg-white border-cyan-500 text-slate-900 shadow-xs'
+                              : 'bg-white/60 border-slate-200 text-slate-600 hover:bg-white'
+                          }`}
+                        >
+                          <div className="font-black text-slate-900">Option 1 — 1 MW / site (Référence)</div>
+                          <div className="text-[11px] text-slate-500 mt-0.5">
+                            {mw1} MW total • Loyer {new Intl.NumberFormat('fr-FR').format(l1Mw)} €/an/site • CAPEX {(c1Mw / 1000).toFixed(1).replace('.', ',')} k€/site
+                          </div>
+                        </button>
 
-                      <button
-                        type="button"
-                        onClick={() => setSelectedPowerKw(1000)}
-                        className={`p-3 rounded-xl border-2 text-left transition cursor-pointer ${
-                          selectedPowerKw === 1000
-                            ? 'bg-white border-indigo-500 text-slate-900 shadow-xs'
-                            : 'bg-white/60 border-slate-200 text-slate-600 hover:bg-white'
-                        }`}
-                      >
-                        <div className="font-black text-slate-900">Option B — 1 MW / site</div>
-                        <div className="text-[11px] text-slate-500 mt-0.5">
-                          24,0 MW total • Loyer 4 000 €/an/site • CAPEX 438 k€/site
-                        </div>
-                      </button>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedPowerKw(500)}
+                          className={`p-3 rounded-xl border-2 text-left transition cursor-pointer ${
+                            selectedPowerKw === 500
+                              ? 'bg-white border-indigo-500 text-slate-900 shadow-xs'
+                              : 'bg-white/60 border-slate-200 text-slate-600 hover:bg-white'
+                          }`}
+                        >
+                          <div className="font-black text-slate-900">Option 2 — 500 kW / site</div>
+                          <div className="text-[11px] text-slate-500 mt-0.5">
+                            {mw500} MW total • Loyer {new Intl.NumberFormat('fr-FR').format(l500)} €/an/site • CAPEX {(c500 / 1000).toFixed(0)} k€/site
+                          </div>
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                )}
+                  );
+                })()}
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1.5">

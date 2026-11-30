@@ -70,6 +70,7 @@ export default function InvestorDashboard({ defaultToAdmin = false }) {
   const isAdmin = currentInvestor?.email?.trim().toLowerCase() === 'y.barberis@enr-courtage.fr';
   const canAccessHelios = hasInvestorPortfolioAccess(currentInvestor, 'helios', portfolioSettings);
   const canAccessFaraday = hasInvestorPortfolioAccess(currentInvestor, 'faraday', portfolioSettings);
+  const canAccessEdison = hasInvestorPortfolioAccess(currentInvestor, 'edison', portfolioSettings);
   const [investorDataRoomTab, setInvestorDataRoomTab] = useState('faraday');
 
   // Active view: 'investor' or 'admin' (Admin defaults to 'admin' console)
@@ -161,7 +162,9 @@ export default function InvestorDashboard({ defaultToAdmin = false }) {
   const portfolios = useMemo(() => investorService.getPortfolios(), []);
   const heliosPortfolio = portfolios.find((p) => p.id === 'helios');
   const faradayPortfolio = portfolios.find((p) => p.id === 'faraday');
-  const visiblePortfoliosCount = (canAccessHelios ? 1 : 0) + (canAccessFaraday ? 1 : 0);
+  const edisonPortfolio = portfolios.find((p) => p.id === 'edison');
+  const visiblePortfoliosCount =
+    (canAccessHelios ? 1 : 0) + (canAccessFaraday ? 1 : 0) + (canAccessEdison ? 1 : 0);
 
   // Filter offers for the current investor (or all if admin viewing)
   const myOffers = useMemo(() => {
@@ -371,8 +374,9 @@ export default function InvestorDashboard({ defaultToAdmin = false }) {
               <button
                 onClick={() => {
                   setInvestorSubTab('dataroom');
-                  if (!canAccessFaraday && canAccessHelios) setInvestorDataRoomTab('helios');
-                  else if (canAccessFaraday) setInvestorDataRoomTab('faraday');
+                  if (canAccessFaraday) setInvestorDataRoomTab('faraday');
+                  else if (canAccessEdison) setInvestorDataRoomTab('edison');
+                  else if (canAccessHelios) setInvestorDataRoomTab('helios');
                 }}
                 className={`px-4 py-2 rounded-xl transition-all flex items-center gap-2 cursor-pointer ${
                   investorSubTab === 'dataroom'
@@ -499,7 +503,7 @@ export default function InvestorDashboard({ defaultToAdmin = false }) {
                 </div>
                 )}
 
-                {/* CARTE PORTEFEUILLE 2 : PORTEFEUILLE FARADAY (BESS STAND-ALONE 12,0 / 24,0 MW) */}
+                {/* CARTE PORTEFEUILLE 2 : PORTEFEUILLE FARADAY (BESS STAND-ALONE 25,0 / 12,5 MW) */}
                 {canAccessFaraday && (
                 <div className="bg-white border border-slate-200 rounded-3xl p-6 sm:p-7 shadow-sm flex flex-col justify-between hover:border-cyan-400 transition-all">
                   <div>
@@ -513,10 +517,10 @@ export default function InvestorDashboard({ defaultToAdmin = false }) {
                     </div>
 
                     <h3 className="text-2xl font-black text-[#0b192c] tracking-tight">
-                      Portefeuille FARADAY — 12,0 / 24,0 MW
+                      Portefeuille FARADAY — 25,0 / 12,5 MW
                     </h3>
                     <p className="text-xs text-slate-600 font-medium mt-1 leading-relaxed">
-                      Grappe de 24 centrales de stockage par batteries autonomes (CESC Mercury 261) en Nouvelle-Aquitaine, modulables de 500 kW à 1 MW par site.
+                      Grappe consolidée de 25 centrales de stockage par batteries autonomes (CESC Mercury 261) en Nouvelle-Aquitaine, configurée en 1 MW/site par défaut (option 500 kW/site).
                     </p>
 
                     {/* Métriques Faraday */}
@@ -525,22 +529,22 @@ export default function InvestorDashboard({ defaultToAdmin = false }) {
                         <span className="text-[10px] uppercase tracking-wider font-extrabold text-slate-500 block">
                           Sites Sécurisés
                         </span>
-                        <span className="text-lg font-black text-[#0b192c]">24 sites</span>
+                        <span className="text-lg font-black text-[#0b192c]">25 sites</span>
                         <span className="text-[10px] font-bold text-slate-400 block">Baux 20 ans</span>
                       </div>
                       <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 text-center">
                         <span className="text-[10px] uppercase tracking-wider font-extrabold text-slate-500 block">
                           Capacité (2h)
                         </span>
-                        <span className="text-lg font-black text-cyan-700">25,1 / 50,1 MWh</span>
-                        <span className="text-[10px] font-bold text-slate-400 block">500 kW → 1 MW</span>
+                        <span className="text-lg font-black text-cyan-700">52,2 / 26,1 MWh</span>
+                        <span className="text-[10px] font-bold text-slate-400 block">1 MW (défaut) / 500 kW</span>
                       </div>
                       <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 text-center">
                         <span className="text-[10px] uppercase tracking-wider font-extrabold text-slate-500 block">
-                          TRI & DSCR
+                          TRI &amp; DSCR
                         </span>
-                        <span className="text-lg font-black text-emerald-700">14,5% – 16,5%</span>
-                        <span className="text-[10px] font-bold text-slate-400 block">DSCR ≥ 1,41x</span>
+                        <span className="text-lg font-black text-emerald-700">27,1 %</span>
+                        <span className="text-[10px] font-bold text-slate-400 block">DSCR Min 2,42x</span>
                       </div>
                     </div>
 
@@ -548,15 +552,15 @@ export default function InvestorDashboard({ defaultToAdmin = false }) {
                     <ul className="text-xs space-y-2 text-slate-600 font-medium border-t border-slate-100 pt-4">
                       <li className="flex items-center gap-2">
                         <Check className="w-4 h-4 text-cyan-600 shrink-0" />
-                        <span>Simulateur 500 kW (12 MW • Loyer 2 k€) vs 1 MW (24 MW • Loyer 4 k€)</span>
+                        <span>Simulateur 1 MW (25 MW • Loyer 4 k€) vs 500 kW (12,5 MW • Loyer 2 k€)</span>
                       </li>
                       <li className="flex items-center gap-2">
                         <Check className="w-4 h-4 text-cyan-600 shrink-0" />
-                        <span>Montage Pour Compte Tiers (5,50 M€ / 10,51 M€) • Dette Senior 80/20 (12 ans)</span>
+                        <span>CAPEX consolidé 7,96 M€ (318,3 k€/site en 1 MW) • Dette Senior 80/20 (12 ans @ 4,30%)</span>
                       </li>
                       <li className="flex items-center gap-2">
                         <Check className="w-4 h-4 text-cyan-600 shrink-0" />
-                        <span>Revenus Clean Horizon 4 piliers (Trading, aFRR Cap/Energy, Capacité) + TURPE 7</span>
+                        <span>Revenus Clean Horizon 20 ans : 65,55 M€ corrigés • EBITDA 44,22 M€ • TURPE 7</span>
                       </li>
                     </ul>
                   </div>
@@ -583,11 +587,96 @@ export default function InvestorDashboard({ defaultToAdmin = false }) {
                   </div>
                 </div>
                 )}
+
+                {/* CARTE PORTEFEUILLE 3 : PORTEFEUILLE EDISON (BESS STAND-ALONE 20,0 / 10,0 MW) */}
+                {canAccessEdison && (
+                <div className="bg-white border border-slate-200 rounded-3xl p-6 sm:p-7 shadow-sm flex flex-col justify-between hover:border-indigo-400 transition-all">
+                  <div>
+                    <div className="flex items-center justify-between gap-2 mb-3">
+                      <span className="px-2.5 py-1 rounded-md text-xs font-black uppercase tracking-wider bg-indigo-50 text-indigo-800 border border-indigo-200">
+                        BESS Stand-Alone • HTA 20 kV
+                      </span>
+                      <span className="text-xs font-bold text-slate-500">
+                        Modèle : <strong className="text-slate-800">Clean Horizon 20 ans</strong>
+                      </span>
+                    </div>
+
+                    <h3 className="text-2xl font-black text-[#0b192c] tracking-tight">
+                      Portefeuille EDISON — 20,0 / 10,0 MW
+                    </h3>
+                    <p className="text-xs text-slate-600 font-medium mt-1 leading-relaxed">
+                      Grappe consolidée de 20 centrales de stockage par batteries autonomes (CESC Mercury 261) dans le Grand Sud-Ouest, configurée en 1 MW/site par défaut (option 500 kW/site).
+                    </p>
+
+                    {/* Métriques Edison */}
+                    <div className="grid grid-cols-3 gap-2.5 my-5">
+                      <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 text-center">
+                        <span className="text-[10px] uppercase tracking-wider font-extrabold text-slate-500 block">
+                          Sites Sécurisés
+                        </span>
+                        <span className="text-lg font-black text-[#0b192c]">20 sites</span>
+                        <span className="text-[10px] font-bold text-slate-400 block">Baux 20 ans</span>
+                      </div>
+                      <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 text-center">
+                        <span className="text-[10px] uppercase tracking-wider font-extrabold text-slate-500 block">
+                          Capacité (2h)
+                        </span>
+                        <span className="text-lg font-black text-indigo-700">41,8 / 20,9 MWh</span>
+                        <span className="text-[10px] font-bold text-slate-400 block">1 MW (défaut) / 500 kW</span>
+                      </div>
+                      <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 text-center">
+                        <span className="text-[10px] uppercase tracking-wider font-extrabold text-slate-500 block">
+                          TRI &amp; DSCR
+                        </span>
+                        <span className="text-lg font-black text-emerald-700">27,1 %</span>
+                        <span className="text-[10px] font-bold text-slate-400 block">DSCR Min 2,43x</span>
+                      </div>
+                    </div>
+
+                    {/* Atouts */}
+                    <ul className="text-xs space-y-2 text-slate-600 font-medium border-t border-slate-100 pt-4">
+                      <li className="flex items-center gap-2">
+                        <Check className="w-4 h-4 text-indigo-600 shrink-0" />
+                        <span>Simulateur 1 MW (20 MW • Loyer 4 k€) vs 500 kW (10 MW • Loyer 2 k€)</span>
+                      </li>
+                      <li className="flex items-center gap-2">
+                        <Check className="w-4 h-4 text-indigo-600 shrink-0" />
+                        <span>CAPEX consolidé 6,37 M€ (318,3 k€/site en 1 MW) • Dette Senior 80/20 (12 ans @ 4,30%)</span>
+                      </li>
+                      <li className="flex items-center gap-2">
+                        <Check className="w-4 h-4 text-indigo-600 shrink-0" />
+                        <span>Revenus Clean Horizon 20 ans : 52,44 M€ corrigés • EBITDA 35,38 M€ • TURPE 7</span>
+                      </li>
+                    </ul>
+                  </div>
+
+                  <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between gap-3">
+                    <button
+                      onClick={() => navigate('/investisseurs/portefeuille/edison')}
+                      className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 text-white font-bold text-xs transition-colors flex items-center gap-1.5 cursor-pointer shadow-sm"
+                    >
+                      <span>Accès Portefeuille</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+
+                    <button
+                      onClick={() => {
+                        setOfferModalTargetPortfolio('edison');
+                        setIsOfferModalOpen(true);
+                      }}
+                      className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-black text-xs shadow-xs transition-all flex items-center gap-1.5 cursor-pointer active:scale-95"
+                    >
+                      <Coins className="w-4 h-4" />
+                      <span>Faire une offre sur Edison</span>
+                    </button>
+                  </div>
+                </div>
+                )}
               </div>
             )}
 
             {/* ============================================================= */}
-            {/* SOUS-VUE A-BIS : DATA ROOM DÉDIÉE (HÉLIOS & FARADAY)          */}
+            {/* SOUS-VUE A-BIS : DATA ROOM DÉDIÉE (FARADAY, EDISON & HÉLIOS)  */}
             {/* ============================================================= */}
             {investorSubTab === 'dataroom' && (
               <div className="space-y-4">
@@ -603,7 +692,21 @@ export default function InvestorDashboard({ defaultToAdmin = false }) {
                       }`}
                     >
                       <Battery className="w-4 h-4" />
-                      <span>Data Room FARADAY (BESS • 24 sites)</span>
+                      <span>Data Room FARADAY (BESS • 25 sites)</span>
+                    </button>
+                  )}
+                  {canAccessEdison && (
+                    <button
+                      type="button"
+                      onClick={() => setInvestorDataRoomTab('edison')}
+                      className={`px-4 py-2.5 rounded-xl text-xs font-black transition flex items-center gap-2 cursor-pointer border ${
+                        investorDataRoomTab === 'edison'
+                          ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
+                          : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                      }`}
+                    >
+                      <Battery className="w-4 h-4" />
+                      <span>Data Room EDISON (BESS • 20 sites)</span>
                     </button>
                   )}
                   {canAccessHelios && (
@@ -625,6 +728,13 @@ export default function InvestorDashboard({ defaultToAdmin = false }) {
                 {investorDataRoomTab === 'faraday' && canAccessFaraday && faradayPortfolio && (
                   <DataRoomSection
                     portfolio={faradayPortfolio}
+                    investorName={currentInvestor?.name}
+                    investorCompany={currentInvestor?.company}
+                  />
+                )}
+                {investorDataRoomTab === 'edison' && canAccessEdison && edisonPortfolio && (
+                  <DataRoomSection
+                    portfolio={edisonPortfolio}
                     investorName={currentInvestor?.name}
                     investorCompany={currentInvestor?.company}
                   />

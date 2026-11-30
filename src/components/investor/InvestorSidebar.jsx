@@ -40,7 +40,8 @@ export default function InvestorSidebar({
   const isAdmin = currentInvestor?.email?.trim().toLowerCase() === 'y.barberis@enr-courtage.fr';
   const canSeeHelios = hasInvestorPortfolioAccess(currentInvestor, 'helios', portfolioSettings);
   const canSeeFaraday = hasInvestorPortfolioAccess(currentInvestor, 'faraday', portfolioSettings);
-  const activePortfoliosCount = (canSeeHelios ? 1 : 0) + (canSeeFaraday ? 1 : 0);
+  const canSeeEdison = hasInvestorPortfolioAccess(currentInvestor, 'edison', portfolioSettings);
+  const activePortfoliosCount = (canSeeHelios ? 1 : 0) + (canSeeFaraday ? 1 : 0) + (canSeeEdison ? 1 : 0);
   const pendingCount = investors.filter((i) => i.status === 'pending').length;
 
   const unansweredMessagesCount = useMemo(() => {
@@ -70,11 +71,27 @@ export default function InvestorSidebar({
     const curCust = customSites?.faraday || [];
     const all = [...(p?.sites || []), ...curCust].filter((s) => !curDel.includes(s.id));
     const active = all.filter((s) => !curSold.includes(s.id));
-    const baseMw = ((active.length * 500) / 1000).toFixed(1).replace('.', ',');
     const maxMw = ((active.length * 1000) / 1000).toFixed(1).replace('.', ',');
+    const baseMw = ((active.length * 500) / 1000).toFixed(1).replace('.', ',');
     return {
       count: active.length,
-      powerStr: `${baseMw} / ${maxMw} MW`,
+      powerStr: `${maxMw} / ${baseMw} MW`,
+      label: `${active.length} site${active.length > 1 ? 's' : ''} BESS`,
+    };
+  }, [soldSites, deletedSites, customSites]);
+
+  const edisonStats = useMemo(() => {
+    const p = PORTFOLIOS.find((x) => x.id === 'edison');
+    const curSold = soldSites?.edison || [];
+    const curDel = deletedSites?.edison || [];
+    const curCust = customSites?.edison || [];
+    const all = [...(p?.sites || []), ...curCust].filter((s) => !curDel.includes(s.id));
+    const active = all.filter((s) => !curSold.includes(s.id));
+    const maxMw = ((active.length * 1000) / 1000).toFixed(1).replace('.', ',');
+    const baseMw = ((active.length * 500) / 1000).toFixed(1).replace('.', ',');
+    return {
+      count: active.length,
+      powerStr: `${maxMw} / ${baseMw} MW`,
       label: `${active.length} site${active.length > 1 ? 's' : ''} BESS`,
     };
   }, [soldSites, deletedSites, customSites]);
@@ -249,7 +266,7 @@ export default function InvestorSidebar({
                     <FolderLock className="w-4 h-4 text-cyan-400 shrink-0" />
                     <span>Gestion Data Room</span>
                   </div>
-                  <span className="text-[9px] text-cyan-400 font-mono">2 portef.</span>
+                  <span className="text-[9px] text-cyan-400 font-mono">3 portef.</span>
                 </button>
 
                 {/* 4. Gestion Utilisateurs */}
@@ -359,6 +376,34 @@ export default function InvestorSidebar({
                   <div className="text-[10px] text-gray-400 pl-8 mt-1 flex items-center justify-between">
                     <span>{faradayStats.label}</span>
                     <span className="text-cyan-400 font-mono text-[9px]">Consulter →</span>
+                  </div>
+                </button>
+              )}
+
+              {/* Portefeuille EDISON (BESS) */}
+              {canSeeEdison && (
+                <button
+                  onClick={() => handleNavigate('/investisseurs/portefeuille/edison')}
+                  className={`w-full text-left p-2.5 rounded-xl transition border cursor-pointer ${
+                    activePage === 'edison'
+                      ? 'bg-indigo-500/15 border-indigo-500/50 text-white shadow-sm ring-1 ring-indigo-500/30'
+                      : 'bg-gray-900/40 border-gray-800/80 text-gray-300 hover:bg-gray-800/60 hover:text-white hover:border-gray-700'
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center space-x-2">
+                      <div className="w-6 h-6 rounded-lg bg-indigo-500/20 text-indigo-400 flex items-center justify-center shrink-0">
+                        <Battery className="w-3.5 h-3.5" />
+                      </div>
+                      <span className="text-xs font-bold text-white">EDISON (BESS)</span>
+                    </div>
+                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 font-mono">
+                      {edisonStats.powerStr}
+                    </span>
+                  </div>
+                  <div className="text-[10px] text-gray-400 pl-8 mt-1 flex items-center justify-between">
+                    <span>{edisonStats.label}</span>
+                    <span className="text-indigo-400 font-mono text-[9px]">Consulter →</span>
                   </div>
                 </button>
               )}

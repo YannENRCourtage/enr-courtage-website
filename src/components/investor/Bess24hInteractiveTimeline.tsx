@@ -339,13 +339,15 @@ const TICK_HOURS = [0, 3, 6, 9, 12, 15, 18, 21];
 
 export interface Bess24hInteractiveTimelineProps {
   defaultHour?: number;
+  autoPlay?: boolean;
 }
 
 export default function Bess24hInteractiveTimeline({
   defaultHour = 0,
+  autoPlay = true,
 }: Bess24hInteractiveTimelineProps) {
   const [hour, setHour] = useState<number>(defaultHour);
-  const [isPlaying, setIsPlaying] = useState<boolean>(false);
+  const [isPlaying, setIsPlaying] = useState<boolean>(autoPlay);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const current = OFFICIAL_24H_DATA[hour] || OFFICIAL_24H_DATA[0];
