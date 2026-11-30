@@ -2,8 +2,8 @@
  * Moteur Financier Clean Horizon (20 ans • 2027-2046) — Portefeuilles BESS Stand-Alone (FARADAY & EDISON)
  *
  * Paramétrage strict (Dossiers Prêteurs 2026-11-30) :
- * - Configuration 1 (par défaut) : 1 MW / site (2 088 kWh • 8 armoires CESC Mercury 261 • CAPEX 318 300 €/site • Loyer 4 000 €/an)
- * - Configuration 2 : 500 kW / site (1 044 kWh • 4 armoires CESC Mercury 261 • CAPEX 229 000 €/site • Loyer 2 000 €/an)
+ * - Configuration 1 (par défaut) : 1 MW / site (2 088 kWh • 8 armoires BESS • CAPEX 318 300 €/site • Loyer 4 000 €/an)
+ * - Configuration 2 : 500 kW / site (1 044 kWh • 4 armoires BESS • CAPEX 229 000 €/site • Loyer 2 000 €/an)
  * - Financement : Dette Senior 80% / Fonds Propres 20%, 12 ans (Post-prêt 8 ans), taux 4,30% tout compris
  * - Modèle de revenus : Clean Horizon Scénario Central 20 ans (1 cycle/jour, rendement AC-AC 88%, dispo 98%, dégradation 1,37%/an, agrégateur 12%)
  * - TURPE 7 avec bonus stockage CRE (Délibération CRE 2025-227)
@@ -50,7 +50,7 @@ export const FARADAY_CONFIGS = {
     turpeSansBonusUnit: 15318,
     cfeAnUnit: 1000,        // Exonérée An 1
     taxeFonciereAnUnit: 500,
-    architecture: '4 armoires CESC Mercury 261 (125 kW / 261 kWh)',
+    architecture: '4 armoires BESS (125 kW / 261 kWh)',
     raccordement: 'HTA / 20 kV Enedis (Poste livraison)',
   },
   1000: {
@@ -68,7 +68,7 @@ export const FARADAY_CONFIGS = {
     turpeSansBonusUnit: 15318,
     cfeAnUnit: 1300,        // Exonérée An 1
     taxeFonciereAnUnit: 700,
-    architecture: '8 armoires CESC Mercury 261 (125 kW / 261 kWh)',
+    architecture: '8 armoires BESS (125 kW / 261 kWh)',
     raccordement: 'HTA / 20 kV Enedis (Poste livraison + Transfo 1 000 kVA)',
   },
 };

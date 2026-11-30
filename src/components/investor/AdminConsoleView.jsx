@@ -2952,7 +2952,7 @@ export default function AdminConsoleView({ initialTab = 'users', initialChatEmai
                           <span className="text-sm font-black text-slate-900">Portefeuille FARADAY (BESS)</span>
                         </div>
                         <p className="text-xs text-slate-600 mt-1">
-                          23 sites HTA 20 kV • 23,0 MW (1 MW/site) • Clean Horizon 20 ans
+                          25 sites HTA 20 kV • 25,0 MW (1 MW/site) • Clean Horizon 20 ans
                         </p>
                       </div>
                       <button
@@ -3129,7 +3129,7 @@ export default function AdminConsoleView({ initialTab = 'users', initialChatEmai
                   <div className="flex items-center gap-2">
                     <span className="w-3 h-3 rounded-full bg-cyan-600"></span>
                     <h3 className="text-base font-black text-[#0b192c]">
-                      Portefeuille FARADAY — Stockage Batteries Autonome (BESS 23,0 MW • 23 sites × 1 MW)
+                      Portefeuille FARADAY — Stockage Batteries Autonome (BESS 25,0 MW • 25 sites × 1 MW)
                     </h3>
                   </div>
                 </div>
@@ -3352,7 +3352,7 @@ export default function AdminConsoleView({ initialTab = 'users', initialChatEmai
                       className="sr-only"
                     />
                     <span className="font-black text-slate-900 block text-xs">🔋 FARADAY</span>
-                    <span className="text-[10px] text-slate-500">BESS 23 MW</span>
+                    <span className="text-[10px] text-slate-500">BESS 25 MW</span>
                   </label>
 
                   <label

@@ -965,7 +965,7 @@ export default function OfferModal({
                   const c500 = pSet.capex500kW ?? 229000;
                   const l1Mw = pSet.loyer1MW ?? 4000;
                   const l500 = pSet.loyer500kW ?? 2000;
-                  const sitesN = availableSites.length || (targetPortfolio === 'edison' ? 20 : 23);
+                  const sitesN = availableSites.length || (targetPortfolio === 'edison' ? 20 : 25);
                   const mw1 = (sitesN * 1.0).toFixed(1).replace('.', ',');
                   const mw500 = (sitesN * 0.5).toFixed(1).replace('.', ',');
                   const pLabel = targetPortfolio === 'edison' ? 'EDISON' : 'FARADAY';

@@ -438,7 +438,7 @@ export default function InvestorDashboard({ defaultToAdmin = false }) {
                         </div>
                       </div>
                       <span className="px-2.5 py-1 rounded-full text-[11px] font-black bg-cyan-100 text-cyan-950 border border-cyan-300">
-                        {(canAccessFaraday ? 1 : 0) + (canAccessEdison ? 1 : 0)} Portefeuilles BESS • 43,0 MW (43 sites)
+                        {(canAccessFaraday ? 1 : 0) + (canAccessEdison ? 1 : 0)} Portefeuilles BESS • 45,0 MW (45 sites)
                       </span>
                     </div>
 
@@ -458,10 +458,10 @@ export default function InvestorDashboard({ defaultToAdmin = false }) {
                           </div>
 
                           <h3 className="text-2xl font-black text-[#0b192c] tracking-tight">
-                            Portefeuille <span className="text-cyan-600">FARADAY</span> — 23,0 MW
+                            Portefeuille <span className="text-cyan-600">FARADAY</span> — 25,0 MW
                           </h3>
                           <p className="text-xs text-slate-600 font-medium mt-1 leading-relaxed">
-                            Grappe consolidée de 23 centrales de stockage par batteries autonomes (CESC Mercury 261) en Nouvelle-Aquitaine — 1 MW / 2 088 kWh par site.
+                            Grappe consolidée de 25 centrales de stockage par batteries autonomes (Armoires BESS) en Nouvelle-Aquitaine — 1 MW / 2 088 kWh par site.
                           </p>
 
                           {/* Métriques Faraday */}
@@ -470,15 +470,15 @@ export default function InvestorDashboard({ defaultToAdmin = false }) {
                               <span className="text-[10px] uppercase tracking-wider font-extrabold text-cyan-800/80 block">
                                 Sites Sécurisés
                               </span>
-                              <span className="text-lg font-black text-[#0b192c]">23 sites</span>
+                              <span className="text-lg font-black text-[#0b192c]">25 sites</span>
                               <span className="text-[10px] font-bold text-slate-500 block">Baux 20 ans</span>
                             </div>
                             <div className="p-3 rounded-2xl bg-cyan-50/50 border border-cyan-200/70 text-center">
                               <span className="text-[10px] uppercase tracking-wider font-extrabold text-cyan-800/80 block">
                                 Capacité (2h)
                               </span>
-                              <span className="text-lg font-black text-cyan-700">48,02 MWh</span>
-                              <span className="text-[10px] font-bold text-slate-500 block">23,0 MW (1 MW / site)</span>
+                              <span className="text-lg font-black text-cyan-700">52,20 MWh</span>
+                              <span className="text-[10px] font-bold text-slate-500 block">25,0 MW (1 MW / site)</span>
                             </div>
                             <div className="p-3 rounded-2xl bg-cyan-50/50 border border-cyan-200/70 text-center">
                               <span className="text-[10px] uppercase tracking-wider font-extrabold text-cyan-800/80 block">
@@ -493,15 +493,15 @@ export default function InvestorDashboard({ defaultToAdmin = false }) {
                           <ul className="text-xs space-y-2 text-slate-600 font-medium border-t border-cyan-100 pt-4">
                             <li className="flex items-center gap-2">
                               <Check className="w-4 h-4 text-cyan-600 shrink-0" />
-                              <span>23 sites × 1 MW / 2 088 kWh • Loyer 4 000 €/an/site (92 k€/an)</span>
+                              <span>25 sites × 1 MW / 2 088 kWh • Loyer 4 000 €/an/site (100 k€/an)</span>
                             </li>
                             <li className="flex items-center gap-2">
                               <Check className="w-4 h-4 text-cyan-600 shrink-0" />
-                              <span>CAPEX consolidé 7,32 M€ (318,3 k€/site en 1 MW) • Dette Senior 80/20 (12 ans @ 4,30%)</span>
+                              <span>CAPEX consolidé 7,96 M€ (318,3 k€/site en 1 MW) • Dette Senior 80/20 (12 ans @ 4,30%)</span>
                             </li>
                             <li className="flex items-center gap-2">
                               <Check className="w-4 h-4 text-cyan-600 shrink-0" />
-                              <span>Revenus Clean Horizon 20 ans : 60,31 M€ corrigés • EBITDA 40,69 M€ • TURPE 7</span>
+                              <span>Revenus Clean Horizon 20 ans : 65,55 M€ corrigés • EBITDA 44,22 M€ • TURPE 7</span>
                             </li>
                           </ul>
                         </div>
@@ -547,7 +547,7 @@ export default function InvestorDashboard({ defaultToAdmin = false }) {
                             Portefeuille <span className="text-indigo-600">EDISON</span> — 20,0 MW
                           </h3>
                           <p className="text-xs text-slate-600 font-medium mt-1 leading-relaxed">
-                            Grappe consolidée de 20 centrales de stockage par batteries autonomes (CESC Mercury 261) dans le Grand Sud-Ouest — 1 MW / 2 088 kWh par site.
+                            Grappe consolidée de 20 centrales de stockage par batteries autonomes (Armoires BESS) dans le Grand Sud-Ouest — 1 MW / 2 088 kWh par site.
                           </p>
 
                           {/* Métriques Edison */}
@@ -749,7 +749,7 @@ export default function InvestorDashboard({ defaultToAdmin = false }) {
                       }`}
                     >
                       <Battery className="w-4 h-4" />
-                      <span>Data Room FARADAY (BESS • 23 sites)</span>
+                      <span>Data Room FARADAY (BESS • 25 sites)</span>
                     </button>
                   )}
                   {canAccessEdison && (

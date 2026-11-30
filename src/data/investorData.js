@@ -834,8 +834,7 @@ const PV_SITES = [
 ];
 
 // ============================================================================
-// PROJETS BESS - Portefeuille FARADAY (23 Sites Sécurisés • 23,00 MW / 11,50 MW)
-// Source stricte : Nelson_Projets_2026-11-30.xlsx (hors projets Abandonnés)
+// PROJETS BESS - Portefeuille FARADAY (25 Sites Sécurisés • 25,00 MW • 1 MW/site)
 // ============================================================================
 export const FARADAY_SITES = [
   { id: 1,  name: 'SAINT-FÉLIX-DE-REILLAC (LAPORTE)',          ville: 'Saint-Félix-de-Reillac-et-Mortemart', dept: '24', cp: '24260', client: 'LAPORTE',      bailleur: 'Dominique LAPORTE',     posteSource: 'MANOIRE',   distHta: '14.9 km', quotePart: '92,73 k€/MW', resteAffecter: '14,3 MW',  zoneCre: 'Poche Mixte Injection & Soutirage CRE 2025-227', kw: 1000, kwh: 2088, loyer: 4000, capexUnit: 318300, ebitda: '142 489 €', payback: '2,2 ans', type: 'BESS Stand-Alone HTA 20 kV', statut: 'URBA OK', lat: 45.013041, lng: 0.883966 },
@@ -853,14 +852,16 @@ export const FARADAY_SITES = [
   { id: 13, name: 'MAREUIL EN PÉRIGORD (BREJASSOU)',           ville: 'MAREUIL EN PERIGORD',                 dept: '24', cp: '24340', client: 'BREJASSOU',    bailleur: 'Thierry BREJASSOU',     posteSource: 'PIOVIT',    distHta: '8.2 km',  quotePart: '92,73 k€/MW', resteAffecter: '35,5 MW',  zoneCre: 'Poche Signal-Prix Soutirage CRE 2025-227',       kw: 1000, kwh: 2088, loyer: 4000, capexUnit: 318300, ebitda: '142 489 €', payback: '2,2 ans', type: 'BESS Stand-Alone HTA 20 kV', statut: 'URBA OK', lat: 45.456055, lng: 0.562191 },
   { id: 14, name: 'ST FÉLIX DE BOURDEILLES (HAUTHIER)',        ville: 'ST FELIX DE BOURDEILLES',             dept: '24', cp: '24340', client: 'HAUTHIER',     bailleur: 'Jean-Claude HAUTHIER',  posteSource: 'BRANTOME',  distHta: '5.5 km',  quotePart: '92,73 k€/MW', resteAffecter: '23,9 MW',  zoneCre: 'Poche Signal-Prix Soutirage CRE 2025-227',       kw: 1000, kwh: 2088, loyer: 4000, capexUnit: 318300, ebitda: '142 489 €', payback: '2,2 ans', type: 'BESS Stand-Alone HTA 20 kV', statut: 'URBA OK', lat: 45.404406, lng: 0.556102 },
   { id: 15, name: 'SAINT-FRONT-SUR-NIZONNE (ROBY 4)',          ville: 'Saint-Front-sur-Nizonne',             dept: '24', cp: '24300', client: 'ROBY 4',       bailleur: 'Loïc ROBY',             posteSource: 'NONTRON',   distHta: '5.5 km',  quotePart: '92,73 k€/MW', resteAffecter: '13,4 MW',  zoneCre: 'Poche Signal-Prix Soutirage CRE 2025-227',       kw: 1000, kwh: 2088, loyer: 4000, capexUnit: 318300, ebitda: '142 489 €', payback: '2,2 ans', type: 'BESS Stand-Alone HTA 20 kV', statut: 'URBA OK', lat: 45.476914, lng: 0.616311 },
-  { id: 16, name: 'MAREUIL EN PÉRIGORD (RAYMONDAUD 1)',        ville: 'Mareuil en Périgord',                 dept: '24', cp: '24340', client: 'RAYMONDAUD 1', bailleur: 'Jérôme RAYMONDAUD',     posteSource: 'PIOVIT',    distHta: '7.1 km',  quotePart: '92,73 k€/MW', resteAffecter: '35,5 MW',  zoneCre: 'Poche Signal-Prix Soutirage CRE 2025-227',       kw: 1000, kwh: 2088, loyer: 4000, capexUnit: 318300, ebitda: '142 489 €', payback: '2,2 ans', type: 'BESS Stand-Alone HTA 20 kV', statut: 'URBA OK', lat: 45.460154, lng: 0.550039 },
-  { id: 17, name: 'LA CHAPELLE-MONTMOREAU (PEYROU)',           ville: 'La Chapelle-Montmoreau',              dept: '24', cp: '24300', client: 'PEYROU',       bailleur: 'Alain PEYROU',          posteSource: 'BRANTOME',  distHta: '6.5 km',  quotePart: '92,73 k€/MW', resteAffecter: '23,9 MW',  zoneCre: 'Poche Signal-Prix Soutirage CRE 2025-227',       kw: 1000, kwh: 2088, loyer: 4000, capexUnit: 318300, ebitda: '142 489 €', payback: '2,2 ans', type: 'BESS Stand-Alone HTA 20 kV', statut: 'URBA OK', lat: 45.439040, lng: 0.658747 },
-  { id: 18, name: 'MAREUIL EN PÉRIGORD (AIMONT)',              ville: 'MAREUIL EN PERIGORD',                 dept: '24', cp: '24340', client: 'AIMONT',       bailleur: 'Jean Luc AIMONT',       posteSource: 'PIOVIT',    distHta: '4.2 km',  quotePart: '92,73 k€/MW', resteAffecter: '35,5 MW',  zoneCre: 'Poche Signal-Prix Soutirage CRE 2025-227',       kw: 1000, kwh: 2088, loyer: 4000, capexUnit: 318300, ebitda: '142 489 €', payback: '2,2 ans', type: 'BESS Stand-Alone HTA 20 kV', statut: 'URBA OK', lat: 45.451890, lng: 0.506771 },
-  { id: 19, name: 'LA CHAPELLE-MONTMOREAU (ROBY 3)',           ville: 'La Chapelle-Montmoreau',              dept: '24', cp: '24300', client: 'ROBY 3',       bailleur: 'Bernard ROBY',          posteSource: 'NONTRON',   distHta: '6.4 km',  quotePart: '92,73 k€/MW', resteAffecter: '13,4 MW',  zoneCre: 'Poche Signal-Prix Soutirage CRE 2025-227',       kw: 1000, kwh: 2088, loyer: 4000, capexUnit: 318300, ebitda: '142 489 €', payback: '2,2 ans', type: 'BESS Stand-Alone HTA 20 kV', statut: 'URBA OK', lat: 45.458108, lng: 0.648253 },
-  { id: 20, name: 'MAREUIL EN PÉRIGORD (GUSTON 2)',            ville: 'MAREUIL EN PERIGORD',                 dept: '24', cp: '24340', client: 'GUSTON 2',     bailleur: 'Damien GUSTON',         posteSource: 'PIOVIT',    distHta: '5.6 km',  quotePart: '92,73 k€/MW', resteAffecter: '35,5 MW',  zoneCre: 'Poche Signal-Prix Soutirage CRE 2025-227',       kw: 1000, kwh: 2088, loyer: 4000, capexUnit: 318300, ebitda: '142 489 €', payback: '2,2 ans', type: 'BESS Stand-Alone HTA 20 kV', statut: 'URBA OK', lat: 45.466363, lng: 0.531131 },
-  { id: 21, name: 'MAREUIL EN PÉRIGORD (GUSTON)',              ville: 'Mareuil en Périgord',                 dept: '24', cp: '24340', client: 'GUSTON',       bailleur: 'Damien GUSTON',         posteSource: 'PIOVIT',    distHta: '6.3 km',  quotePart: '92,73 k€/MW', resteAffecter: '35,5 MW',  zoneCre: 'Poche Signal-Prix Soutirage CRE 2025-227',       kw: 1000, kwh: 2088, loyer: 4000, capexUnit: 318300, ebitda: '142 489 €', payback: '2,2 ans', type: 'BESS Stand-Alone HTA 20 kV', statut: 'URBA OK', lat: 45.467296, lng: 0.540699 },
-  { id: 22, name: 'MAREUIL EN PÉRIGORD (ROBY 2)',              ville: 'Mareuil en Périgord',                 dept: '24', cp: '24340', client: 'ROBY 2',       bailleur: 'Loïc ROBY',             posteSource: 'NONTRON',   distHta: '7.8 km',  quotePart: '92,73 k€/MW', resteAffecter: '13,4 MW',  zoneCre: 'Poche Signal-Prix Soutirage CRE 2025-227',       kw: 1000, kwh: 2088, loyer: 4000, capexUnit: 318300, ebitda: '142 489 €', payback: '2,2 ans', type: 'BESS Stand-Alone HTA 20 kV', statut: 'URBA OK', lat: 45.473880, lng: 0.578598 },
-  { id: 23, name: 'LA CHAPELLE-MONTMOREAU (ROBY)',             ville: 'La Chapelle-Montmoreau',              dept: '24', cp: '24300', client: 'ROBY',         bailleur: 'Bernard ROBY',          posteSource: 'NONTRON',   distHta: '7.1 km',  quotePart: '92,73 k€/MW', resteAffecter: '13,4 MW',  zoneCre: 'Poche Signal-Prix Soutirage CRE 2025-227',       kw: 1000, kwh: 2088, loyer: 4000, capexUnit: 318300, ebitda: '142 489 €', payback: '2,2 ans', type: 'BESS Stand-Alone HTA 20 kV', statut: 'URBA OK', lat: 45.451608, lng: 0.654974 },
+  { id: 16, name: 'MAREUIL EN PÉRIGORD (RAYMONDAUD 2)',        ville: 'Mareuil en Périgord',                 dept: '24', cp: '24340', client: 'RAYMONDAUD 2', bailleur: 'Jérôme RAYMONDAUD',     posteSource: 'PIOVIT',    distHta: '2.5 km',  quotePart: '92,73 k€/MW', resteAffecter: '35,5 MW',  zoneCre: 'Poche Signal-Prix Soutirage CRE 2025-227',       kw: 1000, kwh: 2088, loyer: 4000, capexUnit: 318300, ebitda: '142 489 €', payback: '2,2 ans', type: 'BESS Stand-Alone HTA 20 kV', statut: 'URBA OK', lat: 45.463766, lng: 0.489798 },
+  { id: 17, name: 'MAREUIL EN PÉRIGORD (RAYMONDAUD 1)',        ville: 'Mareuil en Périgord',                 dept: '24', cp: '24340', client: 'RAYMONDAUD 1', bailleur: 'Jérôme RAYMONDAUD',     posteSource: 'PIOVIT',    distHta: '7.1 km',  quotePart: '92,73 k€/MW', resteAffecter: '35,5 MW',  zoneCre: 'Poche Signal-Prix Soutirage CRE 2025-227',       kw: 1000, kwh: 2088, loyer: 4000, capexUnit: 318300, ebitda: '142 489 €', payback: '2,2 ans', type: 'BESS Stand-Alone HTA 20 kV', statut: 'URBA OK', lat: 45.460154, lng: 0.550039 },
+  { id: 18, name: 'LA CHAPELLE-MONTMOREAU (PEYROU)',           ville: 'La Chapelle-Montmoreau',              dept: '24', cp: '24300', client: 'PEYROU',       bailleur: 'Alain PEYROU',          posteSource: 'BRANTOME',  distHta: '6.5 km',  quotePart: '92,73 k€/MW', resteAffecter: '23,9 MW',  zoneCre: 'Poche Signal-Prix Soutirage CRE 2025-227',       kw: 1000, kwh: 2088, loyer: 4000, capexUnit: 318300, ebitda: '142 489 €', payback: '2,2 ans', type: 'BESS Stand-Alone HTA 20 kV', statut: 'URBA OK', lat: 45.439040, lng: 0.658747 },
+  { id: 19, name: 'MAREUIL EN PÉRIGORD (AIMONT)',              ville: 'MAREUIL EN PERIGORD',                 dept: '24', cp: '24340', client: 'AIMONT',       bailleur: 'Jean Luc AIMONT',       posteSource: 'PIOVIT',    distHta: '4.2 km',  quotePart: '92,73 k€/MW', resteAffecter: '35,5 MW',  zoneCre: 'Poche Signal-Prix Soutirage CRE 2025-227',       kw: 1000, kwh: 2088, loyer: 4000, capexUnit: 318300, ebitda: '142 489 €', payback: '2,2 ans', type: 'BESS Stand-Alone HTA 20 kV', statut: 'URBA OK', lat: 45.451890, lng: 0.506771 },
+  { id: 20, name: 'LA CHAPELLE-MONTMOREAU (ROBY 3)',           ville: 'La Chapelle-Montmoreau',              dept: '24', cp: '24300', client: 'ROBY 3',       bailleur: 'Bernard ROBY',          posteSource: 'NONTRON',   distHta: '6.4 km',  quotePart: '92,73 k€/MW', resteAffecter: '13,4 MW',  zoneCre: 'Poche Signal-Prix Soutirage CRE 2025-227',       kw: 1000, kwh: 2088, loyer: 4000, capexUnit: 318300, ebitda: '142 489 €', payback: '2,2 ans', type: 'BESS Stand-Alone HTA 20 kV', statut: 'URBA OK', lat: 45.458108, lng: 0.648253 },
+  { id: 21, name: 'MAREUIL EN PÉRIGORD (GUSTON 2)',            ville: 'MAREUIL EN PERIGORD',                 dept: '24', cp: '24340', client: 'GUSTON 2',     bailleur: 'Damien GUSTON',         posteSource: 'PIOVIT',    distHta: '5.6 km',  quotePart: '92,73 k€/MW', resteAffecter: '35,5 MW',  zoneCre: 'Poche Signal-Prix Soutirage CRE 2025-227',       kw: 1000, kwh: 2088, loyer: 4000, capexUnit: 318300, ebitda: '142 489 €', payback: '2,2 ans', type: 'BESS Stand-Alone HTA 20 kV', statut: 'URBA OK', lat: 45.466363, lng: 0.531131 },
+  { id: 22, name: 'MAREUIL EN PÉRIGORD (GUSTON)',              ville: 'Mareuil en Périgord',                 dept: '24', cp: '24340', client: 'GUSTON',       bailleur: 'Damien GUSTON',         posteSource: 'PIOVIT',    distHta: '6.3 km',  quotePart: '92,73 k€/MW', resteAffecter: '35,5 MW',  zoneCre: 'Poche Signal-Prix Soutirage CRE 2025-227',       kw: 1000, kwh: 2088, loyer: 4000, capexUnit: 318300, ebitda: '142 489 €', payback: '2,2 ans', type: 'BESS Stand-Alone HTA 20 kV', statut: 'URBA OK', lat: 45.467296, lng: 0.540699 },
+  { id: 23, name: 'MAREUIL EN PÉRIGORD (ROBY 2)',              ville: 'Mareuil en Périgord',                 dept: '24', cp: '24340', client: 'ROBY 2',       bailleur: 'Loïc ROBY',             posteSource: 'NONTRON',   distHta: '7.8 km',  quotePart: '92,73 k€/MW', resteAffecter: '13,4 MW',  zoneCre: 'Poche Signal-Prix Soutirage CRE 2025-227',       kw: 1000, kwh: 2088, loyer: 4000, capexUnit: 318300, ebitda: '142 489 €', payback: '2,2 ans', type: 'BESS Stand-Alone HTA 20 kV', statut: 'URBA OK', lat: 45.473880, lng: 0.578598 },
+  { id: 24, name: 'LA CHAPELLE-MONTMOREAU (ROBY)',             ville: 'La Chapelle-Montmoreau',              dept: '24', cp: '24300', client: 'ROBY',         bailleur: 'Bernard ROBY',          posteSource: 'NONTRON',   distHta: '7.1 km',  quotePart: '92,73 k€/MW', resteAffecter: '13,4 MW',  zoneCre: 'Poche Signal-Prix Soutirage CRE 2025-227',       kw: 1000, kwh: 2088, loyer: 4000, capexUnit: 318300, ebitda: '142 489 €', payback: '2,2 ans', type: 'BESS Stand-Alone HTA 20 kV', statut: 'URBA OK', lat: 45.451608, lng: 0.654974 },
+  { id: 25, name: 'SAINT-CASSIEN (DUPORT)',                    ville: 'Saint-Cassien',                       dept: '24', cp: '24540', client: 'DUPORT',       bailleur: 'Océane DUPORT',         posteSource: 'DOUDRAC',   distHta: '15.4 km', quotePart: '92,73 k€/MW', resteAffecter: '18,32 MW', zoneCre: 'Poche Signal-Prix Injection CRE 2025-227',       kw: 1000, kwh: 2088, loyer: 4000, capexUnit: 318300, ebitda: '142 489 €', payback: '2,2 ans', type: 'BESS Stand-Alone HTA 20 kV', statut: 'URBA OK', lat: 44.680810, lng: 0.854884 },
 ];
 
 // ============================================================================
@@ -1092,56 +1093,56 @@ export const PORTFOLIOS = [
     seller: 'ENR COURTAGE M&A',
     color: 'cyan',
     icon: 'Battery',
-    description: 'Portefeuille consolidé de 23 centrales de stockage stationnaire par batteries autonomes (BESS Stand-Alone), raccordées HTA / 20 kV en Nouvelle-Aquitaine (Dordogne, Corrèze, Charente).',
-    descriptionShort: 'Modèle Clean Horizon Scénario Central 20 ans (2027-2046) • Architecture modulaire CESC Mercury 261 : 1 MW/site par défaut (23,0 MW / 48,02 MWh) ou 500 kW/site (11,5 MW / 24,01 MWh).',
+    description: 'Portefeuille consolidé de 25 centrales de stockage stationnaire par batteries autonomes (BESS Stand-Alone), raccordées HTA / 20 kV en Nouvelle-Aquitaine (Dordogne, Corrèze, Charente).',
+    descriptionShort: 'Modèle Clean Horizon Scénario Central 20 ans (2027-2046) • Architecture modulaire Armoire BESS (1 MW / 2 088 kWh par site • 25,0 MW / 52,20 MWh).',
     kpis: {
-      totalPower: '23,0 MW',
+      totalPower: '25,0 MW',
       totalPowerLabel: 'Puissance Consolidée',
-      totalPowerSub: '(23 sites • 1 MW / site)',
-      sites: 23,
+      totalPowerSub: '(25 sites • 1 MW / site)',
+      sites: 25,
       sitesLabel: 'sites BESS sécurisés',
-      sitesStatus: '23 baux emphytéotiques 20 ans sécurisés',
-      metric1: { label: 'Capacité Stockage', value: '48,02 MWh', sub: 'CESC Mercury 261 (2h)' },
-      metric2: { label: 'CAPEX Consolidé', value: '7,32 M€', sub: '318,3 k€ / site • 1 MW' },
+      sitesStatus: '25 baux emphytéotiques 20 ans sécurisés',
+      metric1: { label: 'Capacité Stockage', value: '52,20 MWh', sub: 'Armoires BESS (2h)' },
+      metric2: { label: 'CAPEX Consolidé', value: '7,96 M€', sub: '318,3 k€ / site • 1 MW' },
     },
     highlights: [
       {
         icon: 'ShieldCheck',
         title: 'Sécurisation Foncière Longue Durée (20 Ans)',
-        text: '23 baux emphytéotiques de 20 ans sécurisés à loyer fixe maîtrisé : 4 000 €/an/site en configuration 1 MW (92 000 €/an) ou 2 000 €/an/site en configuration 500 kW (46 000 €/an), indexation +1,5 %/an.',
+        text: '25 baux emphytéotiques de 20 ans sécurisés à loyer fixe maîtrisé : 4 000 €/an/site en configuration 1 MW (100 000 €/an), indexation +1,5 %/an.',
       },
       {
         icon: 'Zap',
-        title: 'Ingénierie Modulaire & Option 1 MW / 500 kW',
-        text: 'Architecture CESC Mercury 261 (armoires 125 kW / 261 kWh) déployée en 8 armoires (1 MW / 2 088 kWh par défaut) ou 4 armoires (500 kW / 1 044 kWh) sur chaque site raccordé HTA 20 kV.',
+        title: 'Ingénierie Modulaire Armoires BESS 1 MW',
+        text: 'Architecture Armoire BESS (armoires 125 kW / 261 kWh) déployée en 8 armoires (1 MW / 2 088 kWh) sur chaque site raccordé HTA 20 kV.',
       },
       {
         icon: 'TrendingUp',
         title: 'Revenus Multi-Piliers Clean Horizon & Dette Senior 80/20',
-        text: 'Modèle Clean Horizon Scénario Central 20 ans (60,31 M€ revenus corrigés • 40,69 M€ EBITDA) avec dette senior 80% sur 12 ans à 4,30% tout compris (DSCR min 2,42x • TRI Projet 27,1%).',
+        text: 'Modèle Clean Horizon Scénario Central 20 ans (65,55 M€ revenus corrigés • 44,22 M€ EBITDA) avec dette senior 80% sur 12 ans à 4,30% tout compris (DSCR min 2,42x • TRI Projet 27,1%).',
       },
     ],
     sites: FARADAY_SITES,
-    footerNote: 'Promesses de bail, Étude Clean Horizon, Dossier Prêteur 23 Sites & Matrice Caparéseau sous NDA',
+    footerNote: 'Promesses de bail, Étude Clean Horizon, Dossier Prêteur 25 Sites & Matrice Caparéseau sous NDA',
     dataRoom: {
       categories: [
         { name: 'Juridique', icon: 'Scale', files: [
-          { name: 'Recueil Promesses de Bail Emphytéotique 20 ans — 23 sites FARADAY', type: 'PDF', size: '18.2 Mo', fileUrl: '/documents/dataroom/Promesse_de_bail_LABEGUERIE_signe.pdf' },
+          { name: 'Recueil Promesses de Bail Emphytéotique 20 ans — 25 sites FARADAY', type: 'PDF', size: '19.2 Mo', fileUrl: '/documents/dataroom/Promesse_de_bail_LABEGUERIE_signe.pdf' },
           { name: 'Note juridique structuration SPV & Pour Compte Tiers FARADAY', type: 'PDF', size: '2.1 Mo' },
         ]},
         { name: 'Technique', icon: 'Wrench', files: [
-          { name: 'Fiche technique armoire CESC Mercury 261 (125 kW / 261 kWh)', type: 'PDF', size: '3.4 Mo', fileUrl: '/documents/dataroom/Fiche_technique_CESC_Mercury_261.pdf' },
-          { name: 'Certificat de garantie constructeur CESC Mercury 261', type: 'PDF', size: '1.8 Mo', fileUrl: '/documents/dataroom/Certificat_de_garantie_CESC_Mercury_261.pdf' },
-          { name: 'Plans dalle béton & implantation type 1 MW / 500 kW HTA 20 kV', type: 'PDF', size: '6.2 Mo' },
-          { name: 'Fiches synoptiques — 23 centrales BESS FARADAY', type: 'PDF', size: '20.8 Mo' },
+          { name: 'Fiche technique Armoire BESS (125 kW / 261 kWh)', type: 'PDF', size: '3.4 Mo', fileUrl: '/documents/dataroom/Fiche_technique_CESC_Mercury_261.pdf' },
+          { name: 'Certificat de garantie constructeur Armoire BESS', type: 'PDF', size: '1.8 Mo', fileUrl: '/documents/dataroom/Certificat_de_garantie_CESC_Mercury_261.pdf' },
+          { name: 'Plans dalle béton & implantation type 1 MW HTA 20 kV', type: 'PDF', size: '6.2 Mo' },
+          { name: 'Fiches synoptiques — 25 centrales BESS FARADAY', type: 'PDF', size: '22.4 Mo' },
         ]},
         { name: 'Financier', icon: 'Calculator', files: [
           { name: 'Étude de marché & Courbes de revenus Clean Horizon 20 ans (Scénario Central)', type: 'PDF', size: '4.5 Mo' },
-          { name: 'Dossier Prêteur Senior FARADAY — 23 Sites (Dette 80/20 • 12 ans • 4,30%)', type: 'PDF', size: '3.8 Mo' },
-          { name: 'Business Plan Consolidé FARADAY 1 MW vs 500 kW (2026-11-30)', type: 'XLSX', size: '50 Ko' },
+          { name: 'Dossier Prêteur Senior FARADAY — 25 Sites (Dette 80/20 • 12 ans • 4,30%)', type: 'PDF', size: '3.9 Mo' },
+          { name: 'Business Plan Consolidé FARADAY 25 Sites (2026-11-30)', type: 'XLSX', size: '52 Ko' },
         ]},
         { name: 'Réseau', icon: 'Network', files: [
-          { name: 'Matrice Caparéseau ODRE — 23 sites & Postes Sources HTA 20 kV', type: 'XLSX', size: '42 Ko' },
+          { name: 'Matrice Caparéseau ODRE — 25 sites & Postes Sources HTA 20 kV', type: 'XLSX', size: '44 Ko' },
           { name: 'Analyse zonage CRE 2025-227 & Bonus Stockage TURPE 7', type: 'PDF', size: '5.4 Mo' },
         ]},
       ],
@@ -1152,32 +1153,32 @@ export const PORTFOLIOS = [
           icon: 'ShieldCheck',
           title: 'Sécurisation Foncière Longue Durée (20 Ans)',
           items: [
-            '23 baux emphytéotiques de 20 ans sécurisés avec les propriétaires fonciers',
-            'Configuration 1 MW (défaut) : 4 000 €/an/site (92 000 €/an consolidé)',
-            'Option 500 kW : 2 000 €/an/site (46 000 €/an consolidé)',
+            '25 baux emphytéotiques de 20 ans sécurisés avec les propriétaires fonciers',
+            'Configuration 1 MW (défaut) : 4 000 €/an/site (100 000 €/an consolidé)',
+            'Option 500 kW : 2 000 €/an/site (50 000 €/an consolidé)',
             'Indexation contractuelle plafonnée à +1,5 %/an sur toute la durée du bail',
           ],
-          bottomStat: { label: '23/23 baux sécurisés 20 ans • Emprise HTA validée', value: true },
+          bottomStat: { label: '25/25 baux sécurisés 20 ans • Emprise HTA validée', value: true },
         },
         {
           icon: 'Zap',
-          title: 'Ingénierie Modulaire 1 MW / 500 kW',
+          title: 'Ingénierie Modulaire Armoires BESS 1 MW',
           items: [
-            'Architecture modulaire CESC Mercury 261 (armoires LFP 125 kW / 261 kWh)',
-            'Option 1 (Défaut) 1 MW : 8 armoires / 2 088 kWh par site (23,0 MW / 48,02 MWh)',
-            'Option 2 — 500 kW : 4 armoires / 1 044 kWh par site (11,5 MW / 24,01 MWh)',
+            'Architecture modulaire Armoire BESS (armoires LFP 125 kW / 261 kWh)',
+            'Option 1 (Défaut) 1 MW : 8 armoires / 2 088 kWh par site (25,0 MW / 52,20 MWh)',
+            'Option 2 — 500 kW : 4 armoires / 1 044 kWh par site (12,5 MW / 26,10 MWh)',
             'Rendement AC-AC 88 %, disponibilité 98 %, dégradation 1,37 %/an (1 cycle/jour)',
           ],
-          bottomStat: { label: '23,00 MW / 48,02 MWh déployables sur foncier sécurisé', value: true },
+          bottomStat: { label: '25,00 MW / 52,20 MWh déployables sur foncier sécurisé', value: true },
         },
         {
           icon: 'TrendingUp',
           title: 'Revenus Multi-Piliers Modélisés par Clean Horizon',
           items: [
-            'Courbes Clean Horizon Scénario Central sur 20 ans (2027-2046) : 60,31 M€ corrigés',
+            'Courbes Clean Horizon Scénario Central sur 20 ans (2027-2046) : 65,55 M€ corrigés',
             '4 piliers : Trading (MA, DA, ID), aFRR Capacity, aFRR Energy & Mécanisme de Capacité',
-            'EBITDA cumulé 20 ans : 40,69 M€ (marge moyenne 67,5 %) • Cash-Flow Net : 25,25 M€',
-            'Exonération TURPE 7 stockage (Délibération CRE 2025-227 • 19/23 sites en poche CRE)',
+            'EBITDA cumulé 20 ans : 44,22 M€ (marge moyenne 67,5 %) • Cash-Flow Net : 27,44 M€',
+            'Exonération TURPE 7 stockage (Délibération CRE 2025-227 • 21/25 sites en poche CRE)',
           ],
           bottomStat: { label: 'Revenus bancables audités Clean Horizon 20 ans', value: true },
         },
@@ -1185,10 +1186,10 @@ export const PORTFOLIOS = [
           icon: 'Landmark',
           title: 'Bancabilité & Structuration Dette Senior',
           items: [
-            'CAPEX consolidé 23 sites (1 MW) : 7 320 900 € (318 300 €/site) • Dette 80 % = 5,86 M€',
+            'CAPEX consolidé 25 sites (1 MW) : 7 957 500 € (318 300 €/site) • Dette 80 % = 6,37 M€',
             'Financement Dette Senior 80 % / Fonds Propres 20 % sur 12 ans à 4,30 % tout compris',
-            'DSCR Minimum 2,42x • DSCR Moyen 2,95x • ICR Min 9,45x • LLCR 3,02x • PLCR 3,90x',
-            'TRI Projet 27,1 % • VAN Projet (@7%) 11,19 M€ • Payback actualisé 4,1 ans',
+            'DSCR Minimum 2,42x • DSCR Moyen 2,95x • ICR Min 9,45x • LLCR 3,01x • PLCR 3,90x',
+            'TRI Projet 27,1 % • VAN Projet (@7%) 12,16 M€ • Payback actualisé 4,1 ans',
           ],
           bottomStat: { label: 'Conformité bancaire validée sur 12/12 années de prêt', value: true },
         },
@@ -1210,7 +1211,7 @@ export const PORTFOLIOS = [
     color: 'indigo',
     icon: 'Battery',
     description: 'Portefeuille consolidé de 20 centrales de stockage stationnaire par batteries autonomes (BESS Stand-Alone), raccordées HTA / 20 kV dans le Grand Sud-Ouest (Gironde, Gers, Hautes-Pyrénées, Lot-et-Garonne, Landes, Creuse, Indre, Haute-Vienne, Tarn-et-Garonne).',
-    descriptionShort: 'Modèle Clean Horizon Scénario Central 20 ans (2027-2046) • Dossier Prêteur 2026-11-30 • Architecture modulaire CESC Mercury 261 : 1 MW/site par défaut (20,0 MW / 41,76 MWh) ou 500 kW/site (10,0 MW / 20,88 MWh).',
+    descriptionShort: 'Modèle Clean Horizon Scénario Central 20 ans (2027-2046) • Dossier Prêteur 2026-11-30 • Architecture modulaire Armoire BESS (1 MW / 2 088 kWh par site • 20,0 MW / 41,76 MWh).',
     kpis: {
       totalPower: '20,0 MW',
       totalPowerLabel: 'Puissance Consolidée',
@@ -1218,19 +1219,19 @@ export const PORTFOLIOS = [
       sites: 20,
       sitesLabel: 'sites BESS sécurisés',
       sitesStatus: '20 baux emphytéotiques 20 ans sécurisés',
-      metric1: { label: 'Capacité Stockage', value: '41,76 MWh', sub: 'CESC Mercury 261 (2h)' },
+      metric1: { label: 'Capacité Stockage', value: '41,76 MWh', sub: 'Armoires BESS (2h)' },
       metric2: { label: 'CAPEX Consolidé', value: '6,37 M€', sub: '318,3 k€ / site • 1 MW' },
     },
     highlights: [
       {
         icon: 'ShieldCheck',
         title: 'Sécurisation Foncière Longue Durée (20 Ans)',
-        text: '20 baux emphytéotiques de 20 ans sécurisés à loyer fixe maîtrisé : 4 000 €/an/site en configuration 1 MW (80 000 €/an) ou 2 000 €/an/site en configuration 500 kW (40 000 €/an), indexation +1,5 %/an.',
+        text: '20 baux emphytéotiques de 20 ans sécurisés à loyer fixe maîtrisé : 4 000 €/an/site en configuration 1 MW (80 000 €/an), indexation +1,5 %/an.',
       },
       {
         icon: 'Zap',
-        title: 'Ingénierie Modulaire & Option 1 MW / 500 kW',
-        text: 'Architecture CESC Mercury 261 (armoires 125 kW / 261 kWh) déployée en 8 armoires (1 MW / 2 088 kWh par défaut) ou 4 armoires (500 kW / 1 044 kWh) sur 20 postes sources Enedis HTA 20 kV.',
+        title: 'Ingénierie Modulaire Armoires BESS 1 MW',
+        text: 'Architecture Armoire BESS (armoires 125 kW / 261 kWh) déployée en 8 armoires (1 MW / 2 088 kWh) sur 20 postes sources Enedis HTA 20 kV.',
       },
       {
         icon: 'TrendingUp',
@@ -1247,8 +1248,8 @@ export const PORTFOLIOS = [
           { name: 'Note juridique structuration SPV & Pour Compte Tiers EDISON', type: 'PDF', size: '2.1 Mo' },
         ]},
         { name: 'Technique', icon: 'Wrench', files: [
-          { name: 'Fiche technique armoire CESC Mercury 261 (125 kW / 261 kWh)', type: 'PDF', size: '3.4 Mo', fileUrl: '/documents/dataroom/Fiche_technique_CESC_Mercury_261.pdf' },
-          { name: 'Certificat de garantie constructeur CESC Mercury 261', type: 'PDF', size: '1.8 Mo', fileUrl: '/documents/dataroom/Certificat_de_garantie_CESC_Mercury_261.pdf' },
+          { name: 'Fiche technique Armoire BESS (125 kW / 261 kWh)', type: 'PDF', size: '3.4 Mo', fileUrl: '/documents/dataroom/Fiche_technique_CESC_Mercury_261.pdf' },
+          { name: 'Certificat de garantie constructeur Armoire BESS', type: 'PDF', size: '1.8 Mo', fileUrl: '/documents/dataroom/Certificat_de_garantie_CESC_Mercury_261.pdf' },
           { name: 'Plans dalle béton & implantation type 1 MW / 500 kW HTA 20 kV', type: 'PDF', size: '6.2 Mo' },
           { name: 'Fiches synoptiques — 20 centrales BESS EDISON', type: 'PDF', size: '18.9 Mo' },
         ]},
@@ -1278,9 +1279,9 @@ export const PORTFOLIOS = [
         },
         {
           icon: 'Zap',
-          title: 'Ingénierie Modulaire 1 MW / 500 kW',
+          title: 'Ingénierie Modulaire Armoires BESS 1 MW',
           items: [
-            'Architecture modulaire CESC Mercury 261 (armoires LFP 125 kW / 261 kWh)',
+            'Architecture modulaire Armoire BESS (armoires LFP 125 kW / 261 kWh)',
             'Option 1 (Défaut) 1 MW : 8 armoires / 2 088 kWh par site (20,0 MW / 41,76 MWh)',
             'Option 2 — 500 kW : 4 armoires / 1 044 kWh par site (10,0 MW / 20,88 MWh)',
             'Rendement AC-AC 88 %, disponibilité 98 %, dégradation 1,37 %/an (1 cycle/jour)',

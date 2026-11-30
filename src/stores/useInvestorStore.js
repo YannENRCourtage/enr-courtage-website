@@ -48,7 +48,7 @@ export const DEFAULT_PORTFOLIO_SETTINGS = {
   faraday: {
     active: true,
     label: 'FARADAY (BESS)',
-    description: '23 sites stockage batteries autonome HTA 20 kV (23,0 MW • 1 MW/site)',
+    description: '25 sites stockage batteries autonome HTA 20 kV (25,0 MW • 1 MW/site)',
     capex500kW: 229000,
     capex1MW: 318300,
     loyer500kW: 2000,

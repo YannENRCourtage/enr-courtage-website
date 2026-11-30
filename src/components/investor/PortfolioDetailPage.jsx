@@ -163,7 +163,7 @@ export default function PortfolioDetailPage() {
     };
     return computeFaradayModel({
       powerKw: bessPowerKw,
-      nbSites: Math.max(1, activeAvailableSites.length || (isEdison ? 20 : 23)),
+      nbSites: Math.max(1, activeAvailableSites.length || (isEdison ? 20 : 25)),
       overrides,
     });
   }, [isBess, portfolioKey, isEdison, bessPowerKw, activeAvailableSites.length, portfolioSettings]);
@@ -627,7 +627,7 @@ export default function PortfolioDetailPage() {
             const capex500KwUnit = pSet.capex500kW ?? 229000;
             const loyer1MwUnit = pSet.loyer1MW ?? 4000;
             const loyer500KwUnit = pSet.loyer500kW ?? 2000;
-            const nSites = Math.max(1, displaySitesCount || (isEdison ? 20 : 23));
+            const nSites = Math.max(1, displaySitesCount || (isEdison ? 20 : 25));
             const mw1 = (nSites * 1.0).toFixed(1).replace('.', ',');
             const mwh1 = (nSites * 2.088).toFixed(2).replace('.', ',');
             const capex1Total = ((nSites * capex1MwUnit) / 1_000_000).toFixed(2).replace('.', ',');
@@ -683,7 +683,7 @@ export default function PortfolioDetailPage() {
                           </span>
                         </div>
                         <p className="text-xs text-slate-300 font-medium">
-                          {mw1} MW total • {mwh1} MWh (8 armoires CESC / site) • Loyer {fmtInt(loyer1MwUnit)} €/an/site ({loyer1TotalK} k€/an)
+                          {mw1} MW total • {mwh1} MWh (8 armoires BESS / site) • Loyer {fmtInt(loyer1MwUnit)} €/an/site ({loyer1TotalK} k€/an)
                         </p>
                         <p className="text-[11px] text-cyan-300 font-bold">
                           CAPEX Consolidé : {fmtInt(capex1MwUnit)} €/site ({capex1Total} M€ sur {nSites} sites)
@@ -718,7 +718,7 @@ export default function PortfolioDetailPage() {
                           </span>
                         </div>
                         <p className="text-xs text-slate-300 font-medium">
-                          {mw500} MW total • {mwh500} MWh (4 armoires CESC / site) • Loyer {fmtInt(loyer500KwUnit)} €/an/site ({loyer500TotalK} k€/an)
+                          {mw500} MW total • {mwh500} MWh (4 armoires BESS / site) • Loyer {fmtInt(loyer500KwUnit)} €/an/site ({loyer500TotalK} k€/an)
                         </p>
                         <p className="text-[11px] text-indigo-300 font-bold">
                           CAPEX Consolidé : {fmtInt(capex500KwUnit)} €/site ({capex500Total} M€ sur {nSites} sites)
