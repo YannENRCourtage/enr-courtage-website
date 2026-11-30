@@ -72,10 +72,9 @@ export default function InvestorSidebar({
     const all = [...(p?.sites || []), ...curCust].filter((s) => !curDel.includes(s.id));
     const active = all.filter((s) => !curSold.includes(s.id));
     const maxMw = ((active.length * 1000) / 1000).toFixed(1).replace('.', ',');
-    const baseMw = ((active.length * 500) / 1000).toFixed(1).replace('.', ',');
     return {
       count: active.length,
-      powerStr: `${maxMw} / ${baseMw} MW`,
+      powerStr: `${maxMw} MW`,
       label: `${active.length} site${active.length > 1 ? 's' : ''} BESS`,
     };
   }, [soldSites, deletedSites, customSites]);
@@ -88,10 +87,9 @@ export default function InvestorSidebar({
     const all = [...(p?.sites || []), ...curCust].filter((s) => !curDel.includes(s.id));
     const active = all.filter((s) => !curSold.includes(s.id));
     const maxMw = ((active.length * 1000) / 1000).toFixed(1).replace('.', ',');
-    const baseMw = ((active.length * 500) / 1000).toFixed(1).replace('.', ',');
     return {
       count: active.length,
-      powerStr: `${maxMw} / ${baseMw} MW`,
+      powerStr: `${maxMw} MW`,
       label: `${active.length} site${active.length > 1 ? 's' : ''} BESS`,
     };
   }, [soldSites, deletedSites, customSites]);

@@ -433,7 +433,7 @@ export default function InvestorDashboard({ defaultToAdmin = false }) {
                             Filière Stockage Batteries Autonomes (BESS Stand-Alone)
                           </div>
                           <h2 className="text-sm sm:text-base font-black text-[#0b192c]">
-                            Centrales BESS HTA 20 kV — Modèle Clean Horizon 20 ans (1 MW / 500 kW)
+                            Centrales BESS HTA 20 kV — 1 MW / site • Modèle Clean Horizon 20 ans
                           </h2>
                         </div>
                       </div>
@@ -458,10 +458,10 @@ export default function InvestorDashboard({ defaultToAdmin = false }) {
                           </div>
 
                           <h3 className="text-2xl font-black text-[#0b192c] tracking-tight">
-                            Portefeuille <span className="text-cyan-600">FARADAY</span> — 23,0 / 11,5 MW
+                            Portefeuille <span className="text-cyan-600">FARADAY</span> — 23,0 MW
                           </h3>
                           <p className="text-xs text-slate-600 font-medium mt-1 leading-relaxed">
-                            Grappe consolidée de 23 centrales de stockage par batteries autonomes (CESC Mercury 261) en Nouvelle-Aquitaine, configurée en 1 MW/site par défaut (option 500 kW/site).
+                            Grappe consolidée de 23 centrales de stockage par batteries autonomes (CESC Mercury 261) en Nouvelle-Aquitaine — 1 MW / 2 088 kWh par site.
                           </p>
 
                           {/* Métriques Faraday */}
@@ -477,8 +477,8 @@ export default function InvestorDashboard({ defaultToAdmin = false }) {
                               <span className="text-[10px] uppercase tracking-wider font-extrabold text-cyan-800/80 block">
                                 Capacité (2h)
                               </span>
-                              <span className="text-lg font-black text-cyan-700">48,0 / 24,0 MWh</span>
-                              <span className="text-[10px] font-bold text-slate-500 block">1 MW (défaut) / 500 kW</span>
+                              <span className="text-lg font-black text-cyan-700">48,02 MWh</span>
+                              <span className="text-[10px] font-bold text-slate-500 block">23,0 MW (1 MW / site)</span>
                             </div>
                             <div className="p-3 rounded-2xl bg-cyan-50/50 border border-cyan-200/70 text-center">
                               <span className="text-[10px] uppercase tracking-wider font-extrabold text-cyan-800/80 block">
@@ -493,7 +493,7 @@ export default function InvestorDashboard({ defaultToAdmin = false }) {
                           <ul className="text-xs space-y-2 text-slate-600 font-medium border-t border-cyan-100 pt-4">
                             <li className="flex items-center gap-2">
                               <Check className="w-4 h-4 text-cyan-600 shrink-0" />
-                              <span>Simulateur 1 MW (23 MW • Loyer 4 k€) vs 500 kW (11,5 MW • Loyer 2 k€)</span>
+                              <span>23 sites × 1 MW / 2 088 kWh • Loyer 4 000 €/an/site (92 k€/an)</span>
                             </li>
                             <li className="flex items-center gap-2">
                               <Check className="w-4 h-4 text-cyan-600 shrink-0" />
@@ -544,10 +544,10 @@ export default function InvestorDashboard({ defaultToAdmin = false }) {
                           </div>
 
                           <h3 className="text-2xl font-black text-[#0b192c] tracking-tight">
-                            Portefeuille <span className="text-indigo-600">EDISON</span> — 20,0 / 10,0 MW
+                            Portefeuille <span className="text-indigo-600">EDISON</span> — 20,0 MW
                           </h3>
                           <p className="text-xs text-slate-600 font-medium mt-1 leading-relaxed">
-                            Grappe consolidée de 20 centrales de stockage par batteries autonomes (CESC Mercury 261) dans le Grand Sud-Ouest, configurée en 1 MW/site par défaut (option 500 kW/site).
+                            Grappe consolidée de 20 centrales de stockage par batteries autonomes (CESC Mercury 261) dans le Grand Sud-Ouest — 1 MW / 2 088 kWh par site.
                           </p>
 
                           {/* Métriques Edison */}
@@ -563,8 +563,8 @@ export default function InvestorDashboard({ defaultToAdmin = false }) {
                               <span className="text-[10px] uppercase tracking-wider font-extrabold text-indigo-800/80 block">
                                 Capacité (2h)
                               </span>
-                              <span className="text-lg font-black text-indigo-700">41,8 / 20,9 MWh</span>
-                              <span className="text-[10px] font-bold text-slate-500 block">1 MW (défaut) / 500 kW</span>
+                              <span className="text-lg font-black text-indigo-700">41,76 MWh</span>
+                              <span className="text-[10px] font-bold text-slate-500 block">20,0 MW (1 MW / site)</span>
                             </div>
                             <div className="p-3 rounded-2xl bg-indigo-50/50 border border-indigo-200/70 text-center">
                               <span className="text-[10px] uppercase tracking-wider font-extrabold text-indigo-800/80 block">
@@ -579,7 +579,7 @@ export default function InvestorDashboard({ defaultToAdmin = false }) {
                           <ul className="text-xs space-y-2 text-slate-600 font-medium border-t border-indigo-100 pt-4">
                             <li className="flex items-center gap-2">
                               <Check className="w-4 h-4 text-indigo-600 shrink-0" />
-                              <span>Simulateur 1 MW (20 MW • Loyer 4 k€) vs 500 kW (10 MW • Loyer 2 k€)</span>
+                              <span>20 sites × 1 MW / 2 088 kWh • Loyer 4 000 €/an/site (80 k€/an)</span>
                             </li>
                             <li className="flex items-center gap-2">
                               <Check className="w-4 h-4 text-indigo-600 shrink-0" />

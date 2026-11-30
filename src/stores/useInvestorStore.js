@@ -48,7 +48,7 @@ export const DEFAULT_PORTFOLIO_SETTINGS = {
   faraday: {
     active: true,
     label: 'FARADAY (BESS)',
-    description: '23 sites stockage batteries autonome HTA 20 kV (23,0 MW / 11,5 MW)',
+    description: '23 sites stockage batteries autonome HTA 20 kV (23,0 MW • 1 MW/site)',
     capex500kW: 229000,
     capex1MW: 318300,
     loyer500kW: 2000,
@@ -60,7 +60,7 @@ export const DEFAULT_PORTFOLIO_SETTINGS = {
   edison: {
     active: true,
     label: 'EDISON (BESS)',
-    description: '20 sites stockage batteries autonome HTA 20 kV (20,0 MW / 10,0 MW)',
+    description: '20 sites stockage batteries autonome HTA 20 kV (20,0 MW • 1 MW/site)',
     capex500kW: 229000,
     capex1MW: 318300,
     loyer500kW: 2000,

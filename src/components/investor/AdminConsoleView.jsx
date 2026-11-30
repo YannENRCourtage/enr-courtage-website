@@ -2952,7 +2952,7 @@ export default function AdminConsoleView({ initialTab = 'users', initialChatEmai
                           <span className="text-sm font-black text-slate-900">Portefeuille FARADAY (BESS)</span>
                         </div>
                         <p className="text-xs text-slate-600 mt-1">
-                          23 sites HTA 20 kV • 23,0 MW (1 MW) / 11,5 MW (500 kW) • Clean Horizon 20 ans
+                          23 sites HTA 20 kV • 23,0 MW (1 MW/site) • Clean Horizon 20 ans
                         </p>
                       </div>
                       <button
@@ -3033,7 +3033,7 @@ export default function AdminConsoleView({ initialTab = 'users', initialChatEmai
                           <span className="text-sm font-black text-slate-900">Portefeuille EDISON (BESS)</span>
                         </div>
                         <p className="text-xs text-slate-600 mt-1">
-                          20 sites HTA 20 kV • 20,0 MW (1 MW) / 10,0 MW (500 kW) • Clean Horizon 20 ans
+                          20 sites HTA 20 kV • 20,0 MW (1 MW/site) • Clean Horizon 20 ans
                         </p>
                       </div>
                       <button
@@ -3129,7 +3129,7 @@ export default function AdminConsoleView({ initialTab = 'users', initialChatEmai
                   <div className="flex items-center gap-2">
                     <span className="w-3 h-3 rounded-full bg-cyan-600"></span>
                     <h3 className="text-base font-black text-[#0b192c]">
-                      Portefeuille FARADAY — Stockage Batteries Autonome (BESS 23,0 / 11,5 MW • 23 sites)
+                      Portefeuille FARADAY — Stockage Batteries Autonome (BESS 23,0 MW • 23 sites × 1 MW)
                     </h3>
                   </div>
                 </div>
@@ -3145,7 +3145,7 @@ export default function AdminConsoleView({ initialTab = 'users', initialChatEmai
                   <div className="flex items-center gap-2">
                     <span className="w-3 h-3 rounded-full bg-indigo-600"></span>
                     <h3 className="text-base font-black text-[#0b192c]">
-                      Portefeuille EDISON — Stockage Batteries Autonome (BESS 20,0 / 10,0 MW • 20 sites)
+                      Portefeuille EDISON — Stockage Batteries Autonome (BESS 20,0 MW • 20 sites × 1 MW)
                     </h3>
                   </div>
                 </div>
