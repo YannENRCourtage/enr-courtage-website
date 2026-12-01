@@ -1381,16 +1381,19 @@ export const useInvestorStore = create(
 
       // Authentication action with EMAIL
       login: (email, password) => {
-        const rawEmail = (email || '').trim();
+        const rawEmail = String(email || '').trim();
         const cleanEmail = rawEmail.toLowerCase();
         const normCleanEmail = normalizeInvestorEmail(cleanEmail);
-        const cleanPass = (password || '').trim();
+        const rawPass = String(password || '');
+        const cleanPass = rawPass.trim();
 
         // Block any legacy test accounts permanently
         const blockedKeywords = ['meridiam', 'omnes', 'demo', 'test@', 'helios2026', 'volta2026', 'demo2026'];
         if (blockedKeywords.some((kw) => cleanEmail.includes(kw))) {
+          console.warn('[InvestorAuth] Tentative sur compte de test bloqué:', cleanEmail);
           return {
             success: false,
+            errorCode: 'BLOCKED_TEST_ACCOUNT',
             error: 'Ce compte de test a été supprimé. Veuillez utiliser vos identifiants personnels ou soumettre une demande.',
           };
         }
@@ -1399,6 +1402,7 @@ export const useInvestorStore = create(
 
         // Check Admin
         if (isRealAdmin && (
+          verifyInvestorPassword('y.barberis@enr-courtage.fr', rawPass, 'Invest@enr!01') ||
           verifyInvestorPassword('y.barberis@enr-courtage.fr', cleanPass, 'Invest@enr!01') ||
           cleanPass === 'Invest@enr!01' || cleanPass === 'invest@enr!01' ||
           cleanPass === 'Invest@enr01' || cleanPass === 'invest@enr01' ||
@@ -1438,37 +1442,71 @@ export const useInvestorStore = create(
           return { success: true, isAdmin: true, status: 'active' };
         }
 
-        // Search user in authoritative INVESTORS list or state investors
-        const defaultMatch = INVESTORS.find(
-          (inv) => inv.email && (
-            normalizeInvestorEmail(inv.email) === normCleanEmail ||
-            normalizeInvestorEmail(inv.email) === cleanEmail ||
-            inv.email.trim().toLowerCase() === cleanEmail ||
-            inv.email.trim().toLowerCase() === normCleanEmail ||
-            normalizeInvestorEmail(inv.email) === normalizeInvestorEmail(cleanEmail)
-          )
-        );
+        // Helper de recherche : priorité à la correspondance exacte (insensible à la casse), puis alias normalisé
+        const findInvestorMatch = (list) => {
+          if (!Array.isArray(list)) return null;
+          const exact = list.find(
+            (inv) => inv?.email && inv.email.trim().toLowerCase() === cleanEmail
+          );
+          if (exact) return exact;
+          return list.find(
+            (inv) =>
+              inv?.email && (
+                inv.email.trim().toLowerCase() === normCleanEmail ||
+                normalizeInvestorEmail(inv.email) === normCleanEmail ||
+                normalizeInvestorEmail(inv.email) === cleanEmail
+              )
+          ) || null;
+        };
+
+        const defaultMatch = findInvestorMatch(INVESTORS);
+        const storeMatch = findInvestorMatch(get().investors);
+
+        // Vérification explicite du statut si le compte existe dans le store mais n'est pas actif
+        if (storeMatch && !defaultMatch) {
+          if (storeMatch.status === 'pending') {
+            console.warn('[InvestorAuth] Compte en attente de validation admin:', storeMatch.email);
+            return {
+              success: false,
+              errorCode: 'ACCOUNT_PENDING',
+              error: 'Votre demande d\'accès et votre NDA sont en cours de validation par ENR COURTAGE. Vous recevrez vos identifiants dès l\'activation.',
+            };
+          }
+          if (storeMatch.status === 'rejected') {
+            console.warn('[InvestorAuth] Compte refusé/désactivé:', storeMatch.email);
+            return {
+              success: false,
+              errorCode: 'ACCOUNT_REJECTED',
+              error: 'Ce compte n\'est pas autorisé à accéder à l\'espace investisseur. Contactez contact@enr-courtage.fr.',
+            };
+          }
+        }
 
         let investor = null;
 
         // Check if there is a cloud-synced password override
         const cloudCreds = get().cloudCredentials || {};
-        const cloudPass = cloudCreds[cleanEmail] || cloudCreds[normCleanEmail];
+        const cloudPass = cloudCreds[cleanEmail] || cloudCreds[normCleanEmail] || (defaultMatch ? cloudCreds[defaultMatch.email.trim().toLowerCase()] : '');
+        const matchPasswordCandidate = (targetEmail, storedPass) => {
+          if (!storedPass) return false;
+          return (
+            verifyInvestorPassword(targetEmail, rawPass, storedPass) ||
+            verifyInvestorPassword(targetEmail, cleanPass, storedPass) ||
+            verifyInvestorPassword(cleanEmail, cleanPass, storedPass) ||
+            verifyInvestorPassword(normCleanEmail, cleanPass, storedPass)
+          );
+        };
+
         const isCloudPasswordMatch = Boolean(
           cloudPass && (
-            cleanPass === cloudPass ||
+            rawPass === cloudPass ||
             cleanPass === cloudPass.trim() ||
-            cleanPass.toLowerCase() === cloudPass.trim().toLowerCase()
+            matchPasswordCandidate(defaultMatch?.email || storeMatch?.email || cleanEmail, cloudPass)
           )
         );
 
         // Check against default authoritative investor
-        if (defaultMatch && (
-          isCloudPasswordMatch ||
-          verifyInvestorPassword(defaultMatch.email, cleanPass, defaultMatch.password) ||
-          verifyInvestorPassword(cleanEmail, cleanPass, defaultMatch.password) ||
-          verifyInvestorPassword(normCleanEmail, cleanPass, defaultMatch.password)
-        )) {
+        if (defaultMatch && (isCloudPasswordMatch || matchPasswordCandidate(defaultMatch.email, defaultMatch.password))) {
           investor = {
             ...defaultMatch,
             password: isCloudPasswordMatch ? cloudPass : defaultMatch.password,
@@ -1476,27 +1514,11 @@ export const useInvestorStore = create(
         }
 
         // If not matched yet, check in store investors
-        if (!investor) {
-          const storeMatch = (get().investors || []).find(
-            (inv) => inv.email && (
-              normalizeInvestorEmail(inv.email) === normCleanEmail ||
-              normalizeInvestorEmail(inv.email) === cleanEmail ||
-              inv.email.trim().toLowerCase() === cleanEmail ||
-              inv.email.trim().toLowerCase() === normCleanEmail ||
-              normalizeInvestorEmail(inv.email) === normalizeInvestorEmail(cleanEmail)
-            )
-          );
-          if (storeMatch && (
-            isCloudPasswordMatch ||
-            verifyInvestorPassword(storeMatch.email, cleanPass, storeMatch.password) ||
-            verifyInvestorPassword(cleanEmail, cleanPass, storeMatch.password) ||
-            verifyInvestorPassword(normCleanEmail, cleanPass, storeMatch.password)
-          )) {
-            investor = {
-              ...storeMatch,
-              password: isCloudPasswordMatch ? cloudPass : storeMatch.password,
-            };
-          }
+        if (!investor && storeMatch && (isCloudPasswordMatch || matchPasswordCandidate(storeMatch.email, storeMatch.password))) {
+          investor = {
+            ...storeMatch,
+            password: isCloudPasswordMatch ? cloudPass : storeMatch.password,
+          };
         }
 
         // If matched, synchronize store so user is updated with latest credentials
@@ -1515,8 +1537,14 @@ export const useInvestorStore = create(
         }
 
         if (!investor) {
+          const accountExists = Boolean(defaultMatch || storeMatch || isRealAdmin);
+          console.warn(
+            `[InvestorAuth] Échec connexion (${accountExists ? 'mot de passe invalide' : 'e-mail inconnu'}) pour:`,
+            cleanEmail
+          );
           return {
             success: false,
+            errorCode: 'INVALID_CREDENTIALS',
             error: 'Identifiant (e-mail) ou mot de passe incorrect.',
           };
         }

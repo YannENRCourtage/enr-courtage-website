@@ -20,17 +20,22 @@ export async function fetchCloudCredentials() {
       cache: 'no-store',
     });
     clearTimeout(timeoutId);
-    if (!res.ok) return { passwords: {}, pendingRequests: [] };
+    if (!res.ok) {
+      console.warn('[CredentialsService] Réponse HTTP non-OK:', res.status);
+      return { passwords: {}, pendingRequests: [], networkError: true };
+    }
     const data = await res.json();
     const passwords = data?.passwords || {};
     return {
       ...passwords,
       passwords,
       pendingRequests: data?.pendingRequests || [],
+      networkError: false,
     };
   } catch (err) {
-    // Si hors ligne ou réseau restreint, renvoyer un mapping vide
-    return { passwords: {}, pendingRequests: [] };
+    console.warn('[CredentialsService] Erreur réseau / timeout lors de la sync cloud:', err?.message || err);
+    // Si hors ligne ou réseau restreint, renvoyer un mapping vide avec indicateur d'erreur technique
+    return { passwords: {}, pendingRequests: [], networkError: true };
   }
 }
 

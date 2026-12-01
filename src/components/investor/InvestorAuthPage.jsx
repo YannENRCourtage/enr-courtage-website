@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import {
   Lock,
@@ -23,6 +23,7 @@ export default function InvestorAuthPage() {
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [passwordSpaceWarning, setPasswordSpaceWarning] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState(location.state?.error || '');
   const [successNotice, setSuccessNotice] = useState('');
@@ -30,12 +31,28 @@ export default function InvestorAuthPage() {
   const [isRegisterModalOpen, setIsRegisterModalOpen] = useState(false);
   const [isResetModalOpen, setIsResetModalOpen] = useState(false);
 
+  const emailInputRef = useRef(null);
+  const passwordInputRef = useRef(null);
+
   // Synchronisation proactive des mots de passe cloud au chargement
   useEffect(() => {
     if (syncCloudCredentials) {
-      syncCloudCredentials().catch(() => {});
+      syncCloudCredentials().catch((err) => {
+        console.warn('[InvestorAuth] Sync cloud initiale non disponible:', err?.message || err);
+      });
     }
   }, [syncCloudCredentials]);
+
+  // Resynchroniser si le navigateur injecte l'autofill sans déclencher onChange immédiatement
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const domEmail = emailInputRef.current?.value;
+      const domPass = passwordInputRef.current?.value;
+      if (domEmail && !email) setEmail(domEmail);
+      if (domPass && !password) setPassword(domPass);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, []);
 
   // If already authenticated, redirect to dashboard
   useEffect(() => {
@@ -44,6 +61,17 @@ export default function InvestorAuthPage() {
     }
   }, [currentInvestor, navigate]);
 
+  const handleEmailChange = (val) => {
+    setEmail(val);
+    if (error) setError('');
+  };
+
+  const handlePasswordChange = (val) => {
+    setPassword(val);
+    setPasswordSpaceWarning(val !== val.trim());
+    if (error) setError('');
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
@@ -51,37 +79,67 @@ export default function InvestorAuthPage() {
     setIsLoading(true);
 
     const formData = new FormData(e.currentTarget);
-    const formEmail = (formData.get('email') || email || '').toString().trim();
-    const formPassword = (formData.get('password') || password || '').toString().trim();
+    const rawDomEmail = emailInputRef.current?.value ?? '';
+    const rawFormEmail = formData.get('email')?.toString() ?? '';
+    const cleanEmail = (rawDomEmail || rawFormEmail || email || '').trim().toLowerCase();
 
-    if (!formEmail) {
+    const rawDomPass = passwordInputRef.current?.value ?? '';
+    const rawFormPass = formData.get('password')?.toString() ?? '';
+    const rawPassword = rawDomPass || rawFormPass || password || '';
+    const hasLeadingOrTrailingSpaces = rawPassword !== rawPassword.trim();
+    const cleanPassword = rawPassword.trim();
+
+    if (cleanEmail !== email) {
+      setEmail(cleanEmail);
+    }
+
+    if (!cleanEmail) {
       setError('Veuillez saisir votre adresse e-mail professionnelle.');
       setIsLoading(false);
       return;
     }
 
-    if (!formPassword) {
+    if (!cleanPassword) {
       setError('Veuillez saisir votre mot de passe.');
       setIsLoading(false);
       return;
     }
 
-    let result = login(formEmail, formPassword);
+    let result = login(cleanEmail, rawPassword);
 
-    // Si échec local, tenter une synchronisation cloud immédiate au cas où le mdp vienne d'être modifié
-    if (!result.success && syncCloudCredentials) {
+    // Si des espaces accidentels entourent le mot de passe, tenter aussi la version nettoyée
+    if (!result.success && hasLeadingOrTrailingSpaces && result.errorCode === 'INVALID_CREDENTIALS') {
+      result = login(cleanEmail, cleanPassword);
+    }
+
+    // Si échec d'identifiants, tenter une synchronisation cloud immédiate au cas où le mdp vienne d'être modifié
+    let syncNetworkError = false;
+    if (!result.success && result.errorCode === 'INVALID_CREDENTIALS' && syncCloudCredentials) {
       try {
-        await syncCloudCredentials();
-        result = login(formEmail, formPassword);
+        const syncRes = await syncCloudCredentials();
+        syncNetworkError = Boolean(syncRes?.networkError);
+        result = login(cleanEmail, rawPassword);
+        if (!result.success && hasLeadingOrTrailingSpaces && result.errorCode === 'INVALID_CREDENTIALS') {
+          result = login(cleanEmail, cleanPassword);
+        }
       } catch (err) {
-        // ignore
+        syncNetworkError = true;
+        console.warn('[InvestorAuth] Erreur technique lors de la sync cloud au login:', err?.message || err);
       }
     }
 
     setIsLoading(false);
 
     if (!result.success) {
-      setError(result.error || 'Identifiant (e-mail) ou mot de passe incorrect.');
+      if (result.errorCode === 'ACCOUNT_PENDING' || result.errorCode === 'ACCOUNT_REJECTED' || result.errorCode === 'BLOCKED_TEST_ACCOUNT') {
+        setError(result.error);
+      } else if (syncNetworkError) {
+        setError('Connexion au serveur d\'authentification temporairement indisponible. Vérifiez votre réseau ou réessayez dans un instant.');
+      } else if (hasLeadingOrTrailingSpaces) {
+        setError('Identifiant (e-mail) ou mot de passe incorrect. Attention : des espaces ont été détectés au début ou à la fin du mot de passe.');
+      } else {
+        setError(result.error || 'Identifiant (e-mail) ou mot de passe incorrect.');
+      }
       return;
     }
 
@@ -141,13 +199,19 @@ export default function InvestorAuthPage() {
                 </label>
                 <div className="relative">
                   <input
+                    ref={emailInputRef}
                     id="investor-email"
                     name="email"
                     type="email"
-                    autoComplete="username email"
+                    autoComplete="email"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
                     required
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    onChange={(e) => handleEmailChange(e.target.value)}
+                    onInput={(e) => handleEmailChange(e.target.value)}
+                    onBlur={(e) => setEmail(e.target.value.trim().toLowerCase())}
                     placeholder="nom@societe.com"
                     className="w-full pl-4 pr-10 py-3 rounded-xl bg-slate-50 border border-slate-300 text-sm font-semibold text-slate-800 placeholder-slate-400 focus:outline-none focus:border-blue-600 transition-colors shadow-inner"
                   />
@@ -174,13 +238,15 @@ export default function InvestorAuthPage() {
                 </div>
                 <div className="relative">
                   <input
+                    ref={passwordInputRef}
                     id="investor-password"
                     name="password"
                     type={showPassword ? 'text' : 'password'}
                     autoComplete="current-password"
                     required
                     value={password}
-                    onChange={(e) => setPassword(e.target.value)}
+                    onChange={(e) => handlePasswordChange(e.target.value)}
+                    onInput={(e) => handlePasswordChange(e.target.value)}
                     placeholder="••••••••••••"
                     className="w-full pl-4 pr-10 py-3 rounded-xl bg-slate-50 border border-slate-300 text-sm font-semibold text-slate-800 placeholder-slate-400 focus:outline-none focus:border-blue-600 transition-colors shadow-inner font-mono"
                   />
@@ -193,6 +259,11 @@ export default function InvestorAuthPage() {
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
                 </div>
+                {passwordSpaceWarning && (
+                  <p className="mt-1.5 text-[11px] font-medium text-amber-700">
+                    Espace détecté en début ou fin de mot de passe (vérifiez votre copier-coller).
+                  </p>
+                )}
               </div>
 
               <button
