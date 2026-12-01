@@ -217,6 +217,7 @@ function App() {
         <Route path="/batterie-soutien-reseau" element={<BatterieDetailPage />} />
         
         {/* Espace Investisseurs (M&A Teasers PV & BESS) */}
+        <Route path="/espace-partenaire" element={<InvestorAuthPage />} />
         <Route path="/investisseurs" element={<InvestorAuthPage />} />
         <Route path="/investisseurs/login" element={<InvestorAuthPage />} />
         <Route path="/investisseurs/nda" element={<ProtectedRoute requireNda={false}><NdaSignaturePage /></ProtectedRoute>} />
