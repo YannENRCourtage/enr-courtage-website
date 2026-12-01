@@ -188,9 +188,9 @@ function MainPage() {
   return (
     <div className="min-h-screen bg-white w-full max-w-full overflow-x-hidden relative">
       <Helmet>
-        <title>ENR COURTAGE – Courtier en énergies renouvelables | Bâtiment gratuit, IRVE, Autoconsommation</title>
-        <meta name="description" content="ENR COURTAGE, courtier en énergies renouvelables. Batterie de soutien réseau, bornes IRVE, bâtiments & ombrières tiers financées, autoconsommation solaire en abonnement." />
-        <meta name="keywords" content="bâtiment gratuit, hangar gratuit, ombrière photovoltaïque, borne de recharge IRVE, batterie de soutien réseau, autoconsommation solaire, ENR COURTAGE" />
+        <title>ENR COURTAGE – Le partenaire de vos projets ENR</title>
+        <meta name="description" content="ENR COURTAGE – Le partenaire de vos projets ENR. Batterie de soutien réseau (BESS), bornes IRVE, bâtiments & ombrières photovoltaïques, autoconsommation solaire." />
+        <meta name="keywords" content="ENR COURTAGE, stockage batterie BESS, photovoltaïque, borne de recharge IRVE, autoconsommation solaire, énergies renouvelables" />
       </Helmet>
 
       <Header activeTab={activeTab} setActiveTab={handleSetActiveTab} scrollToContact={scrollToContact} />

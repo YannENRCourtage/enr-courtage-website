@@ -36,6 +36,7 @@ export default function InvestorAuthPage() {
 
   // Synchronisation proactive des mots de passe cloud au chargement
   useEffect(() => {
+    document.title = 'ENR COURTAGE – Le partenaire de vos projets ENR';
     if (syncCloudCredentials) {
       syncCloudCredentials().catch((err) => {
         console.warn('[InvestorAuth] Sync cloud initiale non disponible:', err?.message || err);
