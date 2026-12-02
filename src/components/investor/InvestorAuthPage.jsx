@@ -12,6 +12,7 @@ import {
   CheckCircle,
 } from 'lucide-react';
 import { useInvestorStore } from '@/stores/useInvestorStore';
+import { verifyCloudLogin } from '@/services/credentialsService';
 import RegisterNdaModal from './RegisterNdaModal';
 import ResetPasswordModal from './ResetPasswordModal';
 import EnrCourtageLogo from './EnrCourtageLogo';
@@ -19,7 +20,7 @@ import EnrCourtageLogo from './EnrCourtageLogo';
 export default function InvestorAuthPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { login, currentInvestor, syncCloudCredentials } = useInvestorStore();
+  const { login, completeCloudLogin, currentInvestor, syncCloudCredentials } = useInvestorStore();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -82,11 +83,14 @@ export default function InvestorAuthPage() {
     const formData = new FormData(e.currentTarget);
     const rawDomEmail = emailInputRef.current?.value ?? '';
     const rawFormEmail = formData.get('email')?.toString() ?? '';
-    const cleanEmail = (rawDomEmail || rawFormEmail || email || '').trim().toLowerCase();
+    const cleanEmail = (rawDomEmail || rawFormEmail || email || '')
+      .replace(/[\u00A0\u200B\u200C\u200D\uFEFF]/g, '')
+      .trim()
+      .toLowerCase();
 
     const rawDomPass = passwordInputRef.current?.value ?? '';
     const rawFormPass = formData.get('password')?.toString() ?? '';
-    const rawPassword = rawDomPass || rawFormPass || password || '';
+    const rawPassword = (rawDomPass || rawFormPass || password || '').replace(/[\u00A0\u200B\u200C\u200D\uFEFF]/g, '');
     const hasLeadingOrTrailingSpaces = rawPassword !== rawPassword.trim();
     const cleanPassword = rawPassword.trim();
 
@@ -113,19 +117,45 @@ export default function InvestorAuthPage() {
       result = login(cleanEmail, cleanPassword);
     }
 
-    // Si échec d'identifiants, tenter une synchronisation cloud immédiate au cas où le mdp vienne d'être modifié
+    // Vérification directe côté serveur (POST sans cache) + resynchronisation cloud en cas d'échec local
+    // Permet la connexion immédiate depuis n'importe quel navigateur/poste distant même si localStorage est vide ou obsolète
     let syncNetworkError = false;
-    if (!result.success && result.errorCode === 'INVALID_CREDENTIALS' && syncCloudCredentials) {
+    if (!result.success && result.errorCode !== 'BLOCKED_TEST_ACCOUNT') {
       try {
-        const syncRes = await syncCloudCredentials();
-        syncNetworkError = Boolean(syncRes?.networkError);
-        result = login(cleanEmail, rawPassword);
-        if (!result.success && hasLeadingOrTrailingSpaces && result.errorCode === 'INVALID_CREDENTIALS') {
-          result = login(cleanEmail, cleanPassword);
+        const cloudAuth = await verifyCloudLogin(cleanEmail, cleanPassword);
+        if (cloudAuth?.authenticated && completeCloudLogin) {
+          result = completeCloudLogin({
+            email: cloudAuth.email || cleanEmail,
+            investorProfile: cloudAuth.investor,
+            password: cloudAuth.password || cleanPassword,
+            passwords: cloudAuth.passwords || {},
+            approvedInvestors: cloudAuth.approvedInvestors || {},
+          });
+        } else {
+          if (cloudAuth?.networkError) {
+            syncNetworkError = true;
+          }
+          if (cloudAuth?.errorCode === 'ACCOUNT_PENDING') {
+            result = {
+              success: false,
+              errorCode: 'ACCOUNT_PENDING',
+              error: "Votre demande d'accès et votre NDA sont en cours de validation par ENR COURTAGE. Vous recevrez vos identifiants dès l'activation.",
+            };
+          } else if (cloudAuth?.errorCode === 'ACCOUNT_REJECTED') {
+            result = {
+              success: false,
+              errorCode: 'ACCOUNT_REJECTED',
+              error: "Ce compte n'est pas autorisé à accéder à l'espace investisseur. Contactez contact@enr-courtage.fr.",
+            };
+          } else if (syncCloudCredentials) {
+            const syncRes = await syncCloudCredentials();
+            syncNetworkError = Boolean(syncRes?.networkError);
+            result = login(cleanEmail, cleanPassword);
+          }
         }
       } catch (err) {
         syncNetworkError = true;
-        console.warn('[InvestorAuth] Erreur technique lors de la sync cloud au login:', err?.message || err);
+        console.warn('[InvestorAuth] Erreur technique lors de la vérification serveur au login:', err?.message || err);
       }
     }
 

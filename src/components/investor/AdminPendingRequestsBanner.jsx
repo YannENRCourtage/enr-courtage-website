@@ -54,6 +54,7 @@ export default function AdminPendingRequestsBanner({
 
   const [selectedInvestorForNda, setSelectedInvestorForNda] = useState(null);
   const [validatedCredentialsModal, setValidatedCredentialsModal] = useState(null);
+  const [hasCopiedEmail, setHasCopiedEmail] = useState(false);
   const [hasCopiedPass, setHasCopiedPass] = useState(false);
   const [hasCopiedEmailBody, setHasCopiedEmailBody] = useState(false);
   const [bannerFeedback, setBannerFeedback] = useState('');
@@ -81,6 +82,7 @@ export default function AdminPendingRequestsBanner({
         'Validation de votre accès Espace Investisseurs ENR Courtage & NDA contre-signé',
       emailBody: result?.emailBody || '',
     });
+    setHasCopiedEmail(false);
     setHasCopiedPass(false);
     setHasCopiedEmailBody(false);
     setBannerFeedback(
@@ -317,16 +319,35 @@ export default function AdminPendingRequestsBanner({
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div className="bg-white p-3 rounded-xl border border-slate-200">
-                    <span className="text-[10px] uppercase font-bold text-slate-400 block">
-                      Identifiant (E-mail)
-                    </span>
-                    <span className="text-xs font-mono font-bold text-slate-800 break-all select-all">
-                      {validatedCredentialsModal.investor?.email}
-                    </span>
+                  <div className="bg-white p-3 rounded-xl border border-slate-200 flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <span className="text-[10px] uppercase font-bold text-slate-400 block">
+                        Identifiant (E-mail)
+                      </span>
+                      <span className="text-xs font-mono font-bold text-slate-800 break-all select-all">
+                        {validatedCredentialsModal.investor?.email}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard.writeText(validatedCredentialsModal.investor?.email || '');
+                        setHasCopiedEmail(true);
+                        setTimeout(() => setHasCopiedEmail(false), 3000);
+                      }}
+                      className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1 shrink-0 cursor-pointer ${
+                        hasCopiedEmail
+                          ? 'bg-emerald-600 text-white'
+                          : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                      }`}
+                      title="Copier l'adresse e-mail"
+                    >
+                      {hasCopiedEmail ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                      <span>{hasCopiedEmail ? 'Copié !' : 'Copier'}</span>
+                    </button>
                   </div>
 
-                  <div className="bg-white p-3 rounded-xl border border-emerald-300 relative flex items-center justify-between">
+                  <div className="bg-white p-3 rounded-xl border border-emerald-300 relative flex items-center justify-between gap-2">
                     <div>
                       <span className="text-[10px] uppercase font-bold text-emerald-600 block">
                         Mot de passe temporaire

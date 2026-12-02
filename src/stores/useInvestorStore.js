@@ -21,6 +21,7 @@ import {
   fetchCloudCredentials,
   saveCloudPassword,
   resolveCloudRegistrationRequest,
+  syncCloudInvestorProfile,
 } from '@/services/credentialsService';
 
 // Automatically request persistent storage & maximize quota on startup
@@ -300,20 +301,28 @@ export function generateRandomPassword() {
   return pass;
 }
 
-// Helpers pour cookie de session HttpOnly / Secure / SameSite=Strict
+// Helpers pour cookie de session HttpOnly / Secure / SameSite=Strict (protégés pour navigation privée / Safari / WebView)
 export function setSecureSessionCookie(email, role) {
-  if (typeof document !== 'undefined') {
-    const maxAge = 60 * 60; // 60 minutes
-    const secureFlag = window.location.protocol === 'https:' ? '; Secure' : '';
-    document.cookie = `enr_investor_session=${encodeURIComponent(email)}; Max-Age=${maxAge}; Path=/investisseurs; SameSite=Strict${secureFlag}`;
-    document.cookie = `enr_investor_role=${encodeURIComponent(role)}; Max-Age=${maxAge}; Path=/investisseurs; SameSite=Strict${secureFlag}`;
+  try {
+    if (typeof document !== 'undefined') {
+      const maxAge = 60 * 60; // 60 minutes
+      const secureFlag = window.location.protocol === 'https:' ? '; Secure' : '';
+      document.cookie = `enr_investor_session=${encodeURIComponent(email)}; Max-Age=${maxAge}; Path=/investisseurs; SameSite=Strict${secureFlag}`;
+      document.cookie = `enr_investor_role=${encodeURIComponent(role)}; Max-Age=${maxAge}; Path=/investisseurs; SameSite=Strict${secureFlag}`;
+    }
+  } catch (err) {
+    console.warn('setSecureSessionCookie notice:', err);
   }
 }
 
 export function clearSecureSessionCookie() {
-  if (typeof document !== 'undefined') {
-    document.cookie = 'enr_investor_session=; Max-Age=0; Path=/investisseurs; SameSite=Strict';
-    document.cookie = 'enr_investor_role=; Max-Age=0; Path=/investisseurs; SameSite=Strict';
+  try {
+    if (typeof document !== 'undefined') {
+      document.cookie = 'enr_investor_session=; Max-Age=0; Path=/investisseurs; SameSite=Strict';
+      document.cookie = 'enr_investor_role=; Max-Age=0; Path=/investisseurs; SameSite=Strict';
+    }
+  } catch (err) {
+    console.warn('clearSecureSessionCookie notice:', err);
   }
 }
 
@@ -484,6 +493,7 @@ export const useInvestorStore = create(
           return { success: false, error: 'Accès réservé à l\'administrateur.' };
         }
         const pId = resolvePortfolioKey(portfolioId);
+        let updatedInvestorForCloud = null;
         set((state) => ({
           investors: (state.investors || []).map((inv) => {
             if (inv.id !== investorId) return inv;
@@ -494,7 +504,8 @@ export const useInvestorStore = create(
             const nextAllowed = exists
               ? currentAllowed.filter((x) => x !== pId)
               : [...currentAllowed, pId];
-            return { ...inv, allowedPortfolios: nextAllowed };
+            updatedInvestorForCloud = { ...inv, allowedPortfolios: nextAllowed };
+            return updatedInvestorForCloud;
           }),
           currentInvestor:
             state.currentInvestor?.id === investorId
@@ -507,6 +518,13 @@ export const useInvestorStore = create(
                 })()
               : state.currentInvestor,
         }));
+        if (updatedInvestorForCloud?.email && updatedInvestorForCloud.status === 'active') {
+          syncCloudInvestorProfile({
+            email: updatedInvestorForCloud.email,
+            investorProfile: updatedInvestorForCloud,
+            newPassword: updatedInvestorForCloud.password || '',
+          }).catch(() => {});
+        }
         return { success: true };
       },
 
@@ -1388,10 +1406,10 @@ export const useInvestorStore = create(
 
       // Authentication action with EMAIL
       login: (email, password) => {
-        const rawEmail = String(email || '').trim();
+        const rawEmail = String(email || '').replace(/[\u00A0\u200B\u200C\u200D\uFEFF]/g, '').trim();
         const cleanEmail = rawEmail.toLowerCase();
         const normCleanEmail = normalizeInvestorEmail(cleanEmail);
-        const rawPass = String(password || '');
+        const rawPass = String(password || '').replace(/[\u00A0\u200B\u200C\u200D\uFEFF]/g, '');
         const cleanPass = rawPass.trim();
 
         // Block any legacy test accounts permanently
@@ -1613,9 +1631,13 @@ export const useInvestorStore = create(
         setSecureSessionCookie(safeInvestor.email, isRealAdmin ? 'ADMIN' : 'INVESTOR');
         get().loadDataRoomFromCloud?.();
 
-        if (typeof window !== 'undefined' && window.sessionStorage) {
-          window.sessionStorage.setItem('enr_last_activity', Date.now().toString());
-          window.sessionStorage.removeItem('enr_session_notice');
+        try {
+          if (typeof window !== 'undefined' && window.sessionStorage) {
+            window.sessionStorage.setItem('enr_last_activity', Date.now().toString());
+            window.sessionStorage.removeItem('enr_session_notice');
+          }
+        } catch {
+          // ignore sessionStorage restrictions in strict privacy modes
         }
 
         if (get().logSecurityEvent) {
@@ -1623,6 +1645,88 @@ export const useInvestorStore = create(
             eventType: 'LOGIN',
             targetResource: isRealAdmin ? 'ADMIN_CONSOLE' : 'ESPACE_INVESTISSEUR',
             details: `Connexion utilisateur de ${safeInvestor.name} (${safeInvestor.email})`,
+          });
+        }
+
+        return {
+          success: true,
+          isAdmin: isRealAdmin,
+          status: 'active',
+          ndaRequired: false,
+        };
+      },
+
+      // Finalisation directe d'une connexion vérifiée côté serveur (fonctionne depuis tout navigateur / poste distant)
+      completeCloudLogin: ({ email, investorProfile = null, password = '', passwords = {}, approvedInvestors = {} }) => {
+        const cleanEmail = String(email || '').replace(/[\u00A0\u200B\u200C\u200D\uFEFF]/g, '').trim().toLowerCase();
+        if (!cleanEmail) return { success: false, errorCode: 'INVALID_CREDENTIALS' };
+        const normCleanEmail = normalizeInvestorEmail(cleanEmail);
+        const isRealAdmin = cleanEmail === 'y.barberis@enr-courtage.fr' || normCleanEmail === 'y.barberis@enr-courtage.fr';
+
+        const defaultMatch = INVESTORS.find((inv) => {
+          const ie = (inv?.email || '').trim().toLowerCase();
+          return ie === cleanEmail || normalizeInvestorEmail(ie) === normCleanEmail;
+        });
+        const storeMatch = (get().investors || []).find((inv) => {
+          const ie = (inv?.email || '').trim().toLowerCase();
+          return ie === cleanEmail || normalizeInvestorEmail(ie) === normCleanEmail;
+        });
+
+        const mergedInvestor = {
+          id: investorProfile?.id || defaultMatch?.id || storeMatch?.id || 'INV-CLOUD-' + Date.now(),
+          ...(storeMatch || {}),
+          ...(defaultMatch || {}),
+          ...(investorProfile || {}),
+          email: cleanEmail,
+          password: password || investorProfile?.password || defaultMatch?.password || storeMatch?.password || '',
+          name: investorProfile?.name || defaultMatch?.name || storeMatch?.name || cleanEmail.split('@')[0],
+          company: investorProfile?.company || defaultMatch?.company || storeMatch?.company || 'Partenaire M&A',
+          role: investorProfile?.role || defaultMatch?.role || storeMatch?.role || 'Investisseur',
+          isAdmin: isRealAdmin,
+          ndaSignedByAdmin: true,
+          hasUploadedSignedNda: true,
+          ndaSignedAt: investorProfile?.ndaSignedAt || defaultMatch?.ndaSignedAt || storeMatch?.ndaSignedAt || new Date().toISOString(),
+          status: 'active',
+        };
+
+        set((state) => ({
+          currentInvestor: mergedInvestor,
+          cloudCredentials: {
+            ...(state.cloudCredentials || {}),
+            ...(passwords || {}),
+            ...(password ? { [cleanEmail]: password } : {}),
+          },
+          cloudApprovedInvestors: {
+            ...(state.cloudApprovedInvestors || {}),
+            ...(approvedInvestors || {}),
+            [cleanEmail]: mergedInvestor,
+          },
+          investors: [
+            mergedInvestor,
+            ...(state.investors || []).filter((i) => {
+              const ie = (i.email || '').trim().toLowerCase();
+              return ie !== cleanEmail && normalizeInvestorEmail(ie) !== normCleanEmail;
+            }),
+          ],
+        }));
+
+        setSecureSessionCookie(mergedInvestor.email, isRealAdmin ? 'ADMIN' : 'INVESTOR');
+        get().loadDataRoomFromCloud?.();
+
+        try {
+          if (typeof window !== 'undefined' && window.sessionStorage) {
+            window.sessionStorage.setItem('enr_last_activity', Date.now().toString());
+            window.sessionStorage.removeItem('enr_session_notice');
+          }
+        } catch {
+          // ignore sessionStorage restrictions
+        }
+
+        if (get().logSecurityEvent) {
+          get().logSecurityEvent({
+            eventType: 'LOGIN',
+            targetResource: isRealAdmin ? 'ADMIN_CONSOLE' : 'ESPACE_INVESTISSEUR',
+            details: `Connexion cloud vérifiée de ${mergedInvestor.name} (${mergedInvestor.email})`,
           });
         }
 
@@ -1876,6 +1980,37 @@ export const useInvestorStore = create(
         }
 
         if (!existingInv) {
+          // Synchroniser le cloud avant de rejeter (utile sur navigateur distant pour un utilisateur ajouté récemment)
+          await get().syncCloudCredentials?.();
+          const refreshedInvestors = get().investors || [];
+          existingInv = refreshedInvestors.find((inv) => {
+            const invEmail = (inv.email || '').trim().toLowerCase();
+            return (
+              invEmail === cleanEmail ||
+              invEmail === normCleanEmail ||
+              normalizeInvestorEmail(invEmail) === normCleanEmail
+            );
+          });
+        }
+
+        if (!existingInv) {
+          const cloudCreds = get().cloudCredentials || {};
+          const cloudApproved = get().cloudApprovedInvestors || {};
+          if (cloudCreds[cleanEmail] || cloudCreds[normCleanEmail] || cloudApproved[cleanEmail]) {
+            existingInv = cloudApproved[cleanEmail] || {
+              id: 'INV-CLOUD-' + Date.now(),
+              email: cleanEmail,
+              name: cleanEmail.split('@')[0],
+              company: 'Partenaire M&A',
+              role: 'Investisseur',
+              status: 'active',
+              ndaSignedByAdmin: true,
+              ndaSignedAt: new Date().toISOString(),
+            };
+          }
+        }
+
+        if (!existingInv) {
           return {
             success: false,
             error: 'Cette adresse e-mail n\'est pas reconnue parmi les investisseurs accrédités. Contactez le bureau M&A ou inscrivez-vous.',
@@ -1888,6 +2023,7 @@ export const useInvestorStore = create(
           newPassword: cleanPass,
           investorName: existingInv.name,
           companyName: existingInv.company,
+          investorProfile: existingInv,
           action: 'reset-password',
         });
 
@@ -2112,20 +2248,9 @@ Vos identifiants personnels de connexion sont les suivants :
 - Identifiant (e-mail) : ${validatedInvestor?.email}
 - Mot de passe : ${pass}
 
-Vous pouvez dès à présent vous connecter pour accéder à l'ensemble des éléments transactionnels :
-- Portefeuille HÉLIOS (PV 6.24 MWc / 15 centrales solaires en toitures et hangars)
-- Teasers d'investissement et matrices économiques détaillées
-- Data Room virtuelle complète (fiches synoptiques, devis travaux, PdB)
-- Formulaire de proposition d'achat indicatif (global ou partiel selon jalonnements)
-
 Nous restons à votre entière disposition pour tout échange complémentaire.
 
-Bien cordialement,
-
-Yann BARBERIS
-Président — ENR COURTAGE
-y.barberis@enr-courtage.fr
-7 rue Gutenberg, 33700 Mérignac`;
+Cordialement.`;
 
         return {
           success: true,
@@ -2277,15 +2402,34 @@ y.barberis@enr-courtage.fr
             return updated;
           }),
         }));
-        if (sanitizedFields.password) {
-          const invFound = (get().investors || []).find((i) => i.id === userId);
-          if (invFound?.email) {
+        const invFound = (get().investors || []).find((i) => i.id === userId);
+        if (invFound?.email) {
+          const nextPass = (sanitizedFields.password || invFound.password || '').trim();
+          if (sanitizedFields.password) {
             saveCloudPassword({
               email: invFound.email,
               newPassword: sanitizedFields.password.trim(),
               investorName: invFound.name,
               companyName: invFound.company,
+              investorProfile: invFound,
               action: 'admin-update',
+              skipFormspree: true,
+            }).catch(() => {});
+            set((state) => ({
+              cloudCredentials: {
+                ...(state.cloudCredentials || {}),
+                [invFound.email.trim().toLowerCase()]: sanitizedFields.password.trim(),
+              },
+              cloudApprovedInvestors: {
+                ...(state.cloudApprovedInvestors || {}),
+                [invFound.email.trim().toLowerCase()]: invFound,
+              },
+            }));
+          } else if (invFound.status === 'active') {
+            syncCloudInvestorProfile({
+              email: invFound.email,
+              investorProfile: invFound,
+              newPassword: nextPass,
             }).catch(() => {});
           }
         }
@@ -2440,13 +2584,26 @@ y.barberis@enr-courtage.fr
           }),
         }));
         if (targetInv?.email) {
+          const updatedInv = { ...targetInv, password: pass };
           saveCloudPassword({
             email: targetInv.email,
             newPassword: pass,
             investorName: targetInv.name,
             companyName: targetInv.company,
+            investorProfile: updatedInv,
             action: 'admin-reset',
+            skipFormspree: true,
           }).catch(() => {});
+          set((state) => ({
+            cloudCredentials: {
+              ...(state.cloudCredentials || {}),
+              [targetInv.email.trim().toLowerCase()]: pass,
+            },
+            cloudApprovedInvestors: {
+              ...(state.cloudApprovedInvestors || {}),
+              [targetInv.email.trim().toLowerCase()]: updatedInv,
+            },
+          }));
         }
         return { success: true, password: pass };
       },

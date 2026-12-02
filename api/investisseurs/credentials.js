@@ -82,6 +82,55 @@ async function readCurrentCredentials() {
   return { credentials, versions };
 }
 
+function cleanInvisibleChars(str) {
+  return String(str || '').replace(/[\u00A0\u200B\u200C\u200D\uFEFF]/g, '').trim();
+}
+
+function fuzzyNormalizeServerPassword(str) {
+  return String(str || '')
+    .replace(/[\s\u00A0\u200B\u200C\u200D\uFEFF]/g, '')
+    .toLowerCase()
+    .replace(/[o0]/g, '0')
+    .replace(/[1lif|]/g, '1')
+    .replace(/[uv]/g, 'u');
+}
+
+function matchesServerPassword(inputPassword, storedPassword) {
+  if (!inputPassword || !storedPassword) return false;
+  const cleanIn = cleanInvisibleChars(inputPassword);
+  const cleanSt = cleanInvisibleChars(storedPassword);
+  if (!cleanIn || !cleanSt) return false;
+  const noSpaceIn = cleanIn.replace(/\s+/g, '');
+  const noSpaceSt = cleanSt.replace(/\s+/g, '');
+  if (cleanIn === cleanSt || noSpaceIn === noSpaceSt) return true;
+  if (cleanIn.toLowerCase() === cleanSt.toLowerCase()) return true;
+  if (noSpaceIn.toLowerCase() === noSpaceSt.toLowerCase()) return true;
+  if (fuzzyNormalizeServerPassword(cleanIn) === fuzzyNormalizeServerPassword(cleanSt)) return true;
+  return false;
+}
+
+function buildCloudInvestorProfile(p, cleanEmail, fallbackName = '', fallbackCompany = '') {
+  return {
+    id: p?.id || `INV-${Date.now()}`,
+    email: cleanEmail,
+    name: p?.name || fallbackName || '',
+    company: p?.company || fallbackCompany || '',
+    legalForm: p?.legalForm || 'SAS',
+    headOffice: p?.headOffice || '',
+    rcsNumber: p?.rcsNumber || '',
+    rcsCity: p?.rcsCity || '',
+    role: p?.role || 'Investisseur',
+    phone: p?.phone || '',
+    status: p?.status === 'rejected' ? 'rejected' : 'active',
+    ndaSignedAt: p?.ndaSignedAt || p?.userNdaSignedAt || new Date().toISOString(),
+    ndaSignedByAdmin: p?.ndaSignedByAdmin !== undefined ? Boolean(p.ndaSignedByAdmin) : true,
+    adminSignedAt: p?.adminSignedAt || new Date().toISOString(),
+    allowedPortfolios: Array.isArray(p?.allowedPortfolios) ? p.allowedPortfolios : ['helios', 'faraday', 'edison'],
+    createdAt: p?.createdAt || new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  };
+}
+
 async function writeNextCredentialsManifest(nextManifest, previousVersions = []) {
   const padded = String(nextManifest.version).padStart(8, '0');
   await put(`${CREDENTIALS_PREFIX}v${padded}-${Date.now()}.json`, JSON.stringify(nextManifest), {
@@ -180,6 +229,119 @@ export default async function handler(req, res) {
 
     if (!cleanEmail) {
       return res.status(400).json({ error: 'Adresse e-mail requise.' });
+    }
+
+    // ------------------------------------------------------------------ VÉRIFICATION SERVEUR DE CONNEXION (MULTI-NAVIGATEUR / DISTANT)
+    if (action === 'verify-login') {
+      const candidatePassword = String(body.password || body.newPassword || '');
+      if (!process.env.BLOB_READ_WRITE_TOKEN) {
+        return res.status(200).json({ success: true, authenticated: false, offline: true });
+      }
+      const { credentials } = await readCurrentCredentials();
+      const passwords = credentials?.passwords || {};
+      const approvedInvestors = credentials?.approvedInvestors || {};
+      const pendingRequests = Array.isArray(credentials?.pendingRequests) ? credentials.pendingRequests : [];
+      const rejectedEmails = Array.isArray(credentials?.rejectedEmails)
+        ? credentials.rejectedEmails.map((e) => String(e || '').trim().toLowerCase())
+        : [];
+
+      // Recherche insensible à la casse dans passwords et approvedInvestors
+      const matchedPassKey = Object.keys(passwords).find(
+        (k) => String(k || '').trim().toLowerCase() === cleanEmail
+      );
+      const storedPass = matchedPassKey ? passwords[matchedPassKey] : '';
+      const matchedProfileKey = Object.keys(approvedInvestors).find(
+        (k) => String(k || '').trim().toLowerCase() === cleanEmail
+      );
+      const storedProfile = matchedProfileKey ? approvedInvestors[matchedProfileKey] : null;
+      const isPendingInCloud = pendingRequests.some(
+        (r) => String(r?.email || '').trim().toLowerCase() === cleanEmail
+      );
+      const isRejectedInCloud = rejectedEmails.includes(cleanEmail);
+
+      if (isRejectedInCloud && !storedPass) {
+        return res.status(200).json({
+          success: true,
+          authenticated: false,
+          errorCode: 'ACCOUNT_REJECTED',
+        });
+      }
+
+      if (storedPass && matchesServerPassword(candidatePassword, storedPass)) {
+        return res.status(200).json({
+          success: true,
+          authenticated: true,
+          email: cleanEmail,
+          password: storedPass,
+          investor: storedProfile
+            ? { ...storedProfile, email: cleanEmail, status: 'active', ndaSignedByAdmin: true }
+            : null,
+          passwords,
+          approvedInvestors,
+        });
+      }
+
+      if (isPendingInCloud && !storedPass) {
+        return res.status(200).json({
+          success: true,
+          authenticated: false,
+          errorCode: 'ACCOUNT_PENDING',
+        });
+      }
+
+      return res.status(200).json({
+        success: true,
+        authenticated: false,
+        errorCode: 'INVALID_CREDENTIALS',
+        passwords,
+        approvedInvestors,
+      });
+    }
+
+    // ------------------------------------------------------------------ SYNCHRONISATION DE PROFIL INVESTISSEUR (ADMIN)
+    if (action === 'sync-profile') {
+      if (process.env.BLOB_READ_WRITE_TOKEN && body.investorProfile && typeof body.investorProfile === 'object') {
+        const { credentials, versions } = await readCurrentCredentials();
+        const currentVersion = credentials?.version || 0;
+        const nextVersion = currentVersion + 1;
+        const currentPasswords = { ...(credentials?.passwords || {}) };
+        if (newPassword && newPassword.length >= 4) {
+          currentPasswords[cleanEmail] = newPassword;
+        }
+        const currentApproved = { ...(credentials?.approvedInvestors || {}) };
+        currentApproved[cleanEmail] = buildCloudInvestorProfile(
+          body.investorProfile,
+          cleanEmail,
+          investorName,
+          companyName
+        );
+        const currentPending = Array.isArray(credentials?.pendingRequests) ? credentials.pendingRequests : [];
+        const updatedPending =
+          body.investorProfile.status === 'active'
+            ? currentPending.filter((r) => (r.email || '').trim().toLowerCase() !== cleanEmail)
+            : currentPending;
+
+        const nextManifest = {
+          ...credentials,
+          version: nextVersion,
+          updatedAt: new Date().toISOString(),
+          passwords: currentPasswords,
+          pendingRequests: updatedPending,
+          approvedInvestors: currentApproved,
+          rejectedEmails: Array.isArray(credentials?.rejectedEmails)
+            ? credentials.rejectedEmails.filter((e) => String(e || '').trim().toLowerCase() !== cleanEmail)
+            : [],
+          history: credentials?.history || [],
+        };
+        await writeNextCredentialsManifest(nextManifest, versions);
+        return res.status(200).json({
+          success: true,
+          passwords: nextManifest.passwords,
+          approvedInvestors: nextManifest.approvedInvestors,
+          pendingRequests: nextManifest.pendingRequests,
+        });
+      }
+      return res.status(200).json({ success: true });
     }
 
     // ------------------------------------------------------------------ NOUVELLE DEMANDE D'ACCÈS
@@ -315,26 +477,12 @@ export default async function handler(req, res) {
 
       const currentApproved = { ...(credentials?.approvedInvestors || {}) };
       if (body.investorProfile && typeof body.investorProfile === 'object') {
-        const p = body.investorProfile;
-        currentApproved[cleanEmail] = {
-          id: p.id || `INV-${Date.now()}`,
-          email: cleanEmail,
-          name: p.name || investorName || '',
-          company: p.company || companyName || '',
-          legalForm: p.legalForm || 'SAS',
-          headOffice: p.headOffice || '',
-          rcsNumber: p.rcsNumber || '',
-          rcsCity: p.rcsCity || '',
-          role: p.role || 'Investisseur',
-          phone: p.phone || '',
-          status: 'active',
-          ndaSignedAt: p.ndaSignedAt || p.userNdaSignedAt || new Date().toISOString(),
-          ndaSignedByAdmin: true,
-          adminSignedAt: p.adminSignedAt || new Date().toISOString(),
-          allowedPortfolios: Array.isArray(p.allowedPortfolios) ? p.allowedPortfolios : ['helios', 'faraday', 'edison'],
-          createdAt: p.createdAt || new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-        };
+        currentApproved[cleanEmail] = buildCloudInvestorProfile(
+          body.investorProfile,
+          cleanEmail,
+          investorName,
+          companyName
+        );
       }
 
       const updatedHistory = [
@@ -364,8 +512,8 @@ export default async function handler(req, res) {
       await writeNextCredentialsManifest(nextManifest, versions);
     }
 
-    // Notification administrateur via Formspree (uniquement pour les réinitialisations / modifications de mot de passe)
-    if (action !== 'validate-request' && action !== 'admin-add') {
+    // Notification administrateur via Formspree (uniquement pour les réinitialisations autonomes par l'investisseur)
+    if (action === 'reset-password') {
       await notifyAdminViaFormspree({
         email: cleanEmail,
         newPassword,

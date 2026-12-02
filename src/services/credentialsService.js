@@ -42,6 +42,78 @@ export async function fetchCloudCredentials() {
   }
 }
 
+export async function verifyCloudLogin(email, password) {
+  const cleanEmail = String(email || '').replace(/[\u00A0\u200B\u200C\u200D\uFEFF]/g, '').trim().toLowerCase();
+  const cleanPass = String(password || '').replace(/[\u00A0\u200B\u200C\u200D\uFEFF]/g, '').trim();
+  if (!cleanEmail || !cleanPass) {
+    return { authenticated: false, errorCode: 'INVALID_CREDENTIALS', networkError: false };
+  }
+  try {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 8000);
+    const res = await fetch(API_CREDENTIALS_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+      },
+      cache: 'no-store',
+      signal: controller.signal,
+      body: JSON.stringify({
+        action: 'verify-login',
+        email: cleanEmail,
+        password: cleanPass,
+      }),
+    });
+    clearTimeout(timeoutId);
+    if (!res.ok) {
+      return { authenticated: false, networkError: true };
+    }
+    const data = await res.json();
+    return {
+      authenticated: Boolean(data?.authenticated),
+      email: data?.email || cleanEmail,
+      password: data?.password || cleanPass,
+      investor: data?.investor || null,
+      passwords: data?.passwords || {},
+      approvedInvestors: data?.approvedInvestors || {},
+      errorCode: data?.errorCode || null,
+      offline: Boolean(data?.offline),
+      networkError: false,
+    };
+  } catch (err) {
+    console.warn('[CredentialsService] Erreur verifyCloudLogin:', err?.message || err);
+    return { authenticated: false, networkError: true };
+  }
+}
+
+export async function syncCloudInvestorProfile({ email, investorProfile, newPassword = '' }) {
+  const cleanEmail = (email || '').trim().toLowerCase();
+  if (!cleanEmail || !investorProfile) return { success: false };
+  try {
+    const res = await fetch(API_CREDENTIALS_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify({
+        action: 'sync-profile',
+        email: cleanEmail,
+        newPassword: (newPassword || '').trim(),
+        investorName: investorProfile.name || '',
+        companyName: investorProfile.company || '',
+        investorProfile,
+      }),
+    });
+    if (res.ok) {
+      const data = await res.json().catch(() => ({}));
+      return { success: true, ...data };
+    }
+    return { success: false };
+  } catch (err) {
+    console.warn('syncCloudInvestorProfile notice:', err);
+    return { success: false };
+  }
+}
+
 export async function saveCloudRegistrationRequest(registrationData) {
   const payload = JSON.stringify({
     action: 'register-request',

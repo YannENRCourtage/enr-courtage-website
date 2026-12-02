@@ -418,7 +418,7 @@ export const INVESTORS = [
   {
     id: 'INV-HORIZON',
     email: 'laurent.bellard@horizon-renouvelable.com',
-    password: '',
+    password: 'rNDx487fsl7iPf9c',
     name: 'Laurent BELLARD',
     company: 'Horizon Développement',
     legalForm: 'SAS',
@@ -428,12 +428,12 @@ export const INVESTORS = [
     role: 'Président',
     phone: '0768380135',
     isAdmin: false,
-    status: 'pending',
+    status: 'active',
     divers: 'Horizon Développement',
     hasUploadedSignedNda: true,
     userNdaSignedAt: '2026-10-13T15:15:19Z',
     ndaSignedAt: '2026-10-13T15:15:19Z',
-    ndaSignedByAdmin: false,
+    ndaSignedByAdmin: true,
     createdAt: '2026-10-13T15:15:19Z',
     ndaText: `ACCORD DE CONFIDENTIALITÉ (NDA)
 
@@ -501,6 +501,27 @@ Pour la Partie Réceptrice :
 Horizon Développement
 Laurent BELLARD, Président
 (Signé électroniquement le 13/10/2026 à 15:15:19)`,
+  },
+  {
+    id: 'INV-APEX',
+    email: 't.qi@apexenergies.fr',
+    password: 'TxUyN1IpCsq6ykz7',
+    name: 'Tianhang QI',
+    company: 'Apex Energies',
+    legalForm: 'SAS',
+    headOffice: '889 RUE DE LA VIEILLE POSTE, PARC MAJORIA BATIMENT CASSIOPEE, 34000 MONTPELLIER',
+    rcsNumber: '382499499',
+    rcsCity: 'Montpellier',
+    role: "Responsable d'offres stockage",
+    phone: '0669347356',
+    isAdmin: false,
+    status: 'active',
+    divers: 'Apex Energies',
+    hasUploadedSignedNda: true,
+    userNdaSignedAt: '2026-12-02T07:13:00Z',
+    ndaSignedAt: '2026-12-02T07:17:34Z',
+    ndaSignedByAdmin: true,
+    createdAt: '2026-12-02T07:13:00Z',
   },
 ];
 
@@ -706,6 +727,10 @@ export const USER_PASSWORD_ALIASES = {
     'w1ucyjxxj282jpnx',
     'w1ucyJxxj282JpnX ',
     ' w1ucyJxxj282JpnX',
+  ],
+  't.qi@apexenergies.fr': [
+    'TxUyN1IpCsq6ykz7',
+    'Enr2026!he9A',
   ],
 };
 

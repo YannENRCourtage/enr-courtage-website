@@ -29,12 +29,16 @@ export function useInactivityTimeout() {
       logout();
     }
 
-    if (typeof window !== 'undefined') {
-      window.sessionStorage.removeItem('enr_last_activity');
-      window.sessionStorage.setItem(
-        'enr_session_notice',
-        "Votre session a été fermée automatiquement après 60 minutes d'inactivité par mesure de sécurité (conformité RGPD et secret des affaires)."
-      );
+    try {
+      if (typeof window !== 'undefined' && window.sessionStorage) {
+        window.sessionStorage.removeItem('enr_last_activity');
+        window.sessionStorage.setItem(
+          'enr_session_notice',
+          "Votre session a été fermée automatiquement après 60 minutes d'inactivité par mesure de sécurité (conformité RGPD et secret des affaires)."
+        );
+      }
+    } catch {
+      // ignore sessionStorage errors in strict privacy browsers
     }
 
     navigate('/investisseurs', { replace: true });
@@ -45,8 +49,12 @@ export function useInactivityTimeout() {
       clearTimeout(timerRef.current);
     }
 
-    if (typeof window !== 'undefined') {
-      window.sessionStorage.setItem('enr_last_activity', Date.now().toString());
+    try {
+      if (typeof window !== 'undefined' && window.sessionStorage) {
+        window.sessionStorage.setItem('enr_last_activity', Date.now().toString());
+      }
+    } catch {
+      // ignore sessionStorage errors
     }
 
     timerRef.current = setTimeout(() => {
@@ -58,17 +66,21 @@ export function useInactivityTimeout() {
     if (!currentInvestor) return;
 
     // Refresh activity timestamp when user enters or is authenticated
-    if (typeof window !== 'undefined') {
-      const savedTime = window.sessionStorage.getItem('enr_last_activity');
-      if (savedTime) {
-        const elapsed = Date.now() - parseInt(savedTime, 10);
-        // Only trigger inactivity logout if the user was ALREADY logged in during this active browsing session
-        if (elapsed >= INACTIVITY_LIMIT_MS) {
+    try {
+      if (typeof window !== 'undefined' && window.sessionStorage) {
+        const savedTime = window.sessionStorage.getItem('enr_last_activity');
+        if (savedTime) {
+          const elapsed = Date.now() - parseInt(savedTime, 10);
+          // Only trigger inactivity logout if the user was ALREADY logged in during this active browsing session
+          if (elapsed >= INACTIVITY_LIMIT_MS) {
+            window.sessionStorage.setItem('enr_last_activity', Date.now().toString());
+          }
+        } else {
           window.sessionStorage.setItem('enr_last_activity', Date.now().toString());
         }
-      } else {
-        window.sessionStorage.setItem('enr_last_activity', Date.now().toString());
       }
+    } catch {
+      // ignore sessionStorage errors
     }
 
     resetTimer();

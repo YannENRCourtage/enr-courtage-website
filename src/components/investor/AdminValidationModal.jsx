@@ -348,17 +348,16 @@ export default function AdminValidationModal({
   const handleCopyUserAccessEmail = (user) => {
     const emailBody = `Bonjour ${user.name || ''},
 
-Voici vos identifiants d'accès à l'Espace Investisseurs d'ENR Courtage :
-- Lien de connexion : https://www.enr-courtage.fr/investisseurs
+Nous avons le plaisir de vous confirmer la validation de votre demande d'accès à la plateforme de cession de portefeuilles d'ENR Courtage, ainsi que la contre-signature de notre accord de confidentialité bilatéral (NDA).
+
+Vos identifiants personnels de connexion sont les suivants :
+- Lien d'accès : https://www.enr-courtage.fr/investisseurs
 - Identifiant (e-mail) : ${user.email}
-- Mot de passe confidentiel : ${user.password}
+- Mot de passe : ${user.password}
 
-Vous pouvez dès à présent vous connecter pour accéder au Teaser complet et à la Data Room du portefeuille :
-- Portefeuille HÉLIOS (PV 6.24 MWc / 15 centrales solaires)
+Nous restons à votre entière disposition pour tout échange complémentaire.
 
-Bien cordialement,
-Yann BARBERIS — ENR COURTAGE
-y.barberis@enr-courtage.fr`;
+Cordialement.`;
 
     navigator.clipboard.writeText(emailBody);
     setCopiedUserAccessId(user.id);
