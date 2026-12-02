@@ -35,6 +35,7 @@ import OfferModal from './OfferModal';
 import ExclusiveMandateModal from './ExclusiveMandateModal';
 import NdaDocumentModal from './NdaDocumentModal';
 import AdminConsoleView from './AdminConsoleView';
+import AdminPendingRequestsBanner from './AdminPendingRequestsBanner';
 import DataRoomSection from './DataRoomSection';
 import ErrorBoundary from './ErrorBoundary';
 import { formatThousands, parseThousands, autoBalanceMilestones } from '@/utils/mnaUtils';
@@ -119,10 +120,12 @@ export default function InvestorDashboard({ defaultToAdmin = false }) {
     const at = searchParams.get('adminTab');
     return at || 'users';
   });
+  const [adminNavSeq, setAdminNavSeq] = useState(0);
 
   React.useEffect(() => {
     if (adminTabParam) {
       setAdminInitialTab(adminTabParam);
+      setAdminNavSeq((n) => n + 1);
     }
   }, [adminTabParam]);
 
@@ -147,8 +150,15 @@ export default function InvestorDashboard({ defaultToAdmin = false }) {
     if (!notif) return;
     if (isAdmin) {
       setActiveView('admin');
-      const targetTab = notif.linkTab || (notif.type === 'registration_request' ? 'users' : notif.type === 'offer' || notif.type === 'counter_proposal' ? 'offers' : 'messages');
+      const targetTab =
+        notif.linkTab ||
+        (notif.type === 'registration_request'
+          ? 'requests'
+          : notif.type === 'offer' || notif.type === 'counter_proposal'
+          ? 'offers'
+          : 'messages');
       setAdminInitialTab(targetTab);
+      setAdminNavSeq((n) => n + 1);
       if (notif.investorEmail) {
         setAdminSelectedChatEmail(notif.investorEmail);
       }
@@ -285,6 +295,7 @@ export default function InvestorDashboard({ defaultToAdmin = false }) {
           } else {
             setActiveView('admin');
             setAdminInitialTab(tabKey);
+            setAdminNavSeq((n) => n + 1);
           }
         }}
         onSelectInvestorTab={(tab) => {
@@ -315,12 +326,25 @@ export default function InvestorDashboard({ defaultToAdmin = false }) {
 
         {/* Main Content Container */}
         <main className="flex-1 w-full max-w-[1750px] mx-auto px-4 sm:px-6 xl:px-8 py-6 sm:py-8">
+        {/* BANDEAU HAUTE VISIBILITÉ : DEMANDES D'ACCÈS EN ATTENTE (ADMIN) */}
+        {isAdmin && (
+          <AdminPendingRequestsBanner
+            showOpenTabButton={!(activeView === 'admin' && adminInitialTab === 'requests')}
+            onOpenRequestsTab={() => {
+              setActiveView('admin');
+              setAdminInitialTab('requests');
+              setAdminNavSeq((n) => n + 1);
+            }}
+          />
+        )}
+
         {/* ================================================================= */}
         {/* VUE 1 : CONSOLE D'ADMINISTRATION (SI ACTIVE ET ADMIN)            */}
         {/* ================================================================= */}
         {isAdmin && activeView === 'admin' ? (
           <AdminConsoleView
             initialTab={adminInitialTab}
+            navSeq={adminNavSeq}
             initialChatEmail={adminSelectedChatEmail}
             onBackToDashboard={() => setActiveView('investor')}
           />

@@ -1,20 +1,26 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { BellRing, ShieldAlert, ArrowRight, X } from 'lucide-react';
 import { useInvestorStore } from '@/stores/useInvestorStore';
 import { authenticateAdmin, getAdminToken } from '@/services/dataRoomCloudService';
 
 const ADMIN_EMAIL = 'y.barberis@enr-courtage.fr';
+const DEFAULT_TITLE = 'ENR COURTAGE – Le partenaire de vos projets ENR';
 
 /**
- * Synchronisation globale de la Data Room avec le stockage cloud partagé.
- *  - Charge la liste des documents depuis le serveur pour TOUT utilisateur connecté.
- *  - Rafraîchit au retour sur l'onglet (nouveaux documents publiés par l'admin).
- *  - Côté administrateur : confirmation du mot de passe si nécessaire, suivi du transfert initial
- *    des documents locaux vers le cloud et des enregistrements.
+ * Synchronisation globale de la Data Room & des demandes d'accès Investisseurs avec le cloud partagé.
+ *  - Charge la liste des documents et synchronise les identifiants / demandes en attente pour tout utilisateur connecté.
+ *  - Pour l'administrateur : polling automatique (30 s) + rafraîchissement immédiat au retour sur l'onglet,
+ *    mise à jour du titre d'onglet navigateur et alerte flottante instantanée à l'arrivée d'une nouvelle demande d'accès.
  */
 export default function DataRoomCloudSync() {
+  const navigate = useNavigate();
+  const location = useLocation();
   const currentInvestor = useInvestorStore((s) => s.currentInvestor);
+  const investors = useInvestorStore((s) => s.investors) || [];
   const cloud = useInvestorStore((s) => s.dataRoomCloud) || {};
   const loadDataRoomFromCloud = useInvestorStore((s) => s.loadDataRoomFromCloud);
+  const syncCloudCredentials = useInvestorStore((s) => s.syncCloudCredentials);
   const pushDataRoomToCloud = useInvestorStore((s) => s._setDataRoomCloud && s.pushDataRoomToCloud);
   const setCloud = useInvestorStore((s) => s._setDataRoomCloud);
 
@@ -22,26 +28,86 @@ export default function DataRoomCloudSync() {
   const [password, setPassword] = useState('');
   const [authError, setAuthError] = useState('');
   const [authBusy, setAuthBusy] = useState(false);
+  const [liveIncomingRequests, setLiveIncomingRequests] = useState([]);
   const lastLoadRef = useRef(0);
+  const lastCredsSyncRef = useRef(0);
 
   const email = currentInvestor?.email?.trim().toLowerCase() || '';
   const isAdmin = email === ADMIN_EMAIL;
+  const pendingInvestors = isAdmin ? investors.filter((i) => i && i.status === 'pending') : [];
+  const pendingCount = pendingInvestors.length;
+  const pendingEmailsKey = pendingInvestors
+    .map((i) => (i.email || '').trim().toLowerCase())
+    .sort()
+    .join(',');
+  const isInvestorRoute = location.pathname.startsWith('/investisseurs') || location.pathname.startsWith('/espace-partenaire');
+
+  const triggerCredentialsSync = React.useCallback(async () => {
+    if (!syncCloudCredentials) return;
+    lastCredsSyncRef.current = Date.now();
+    try {
+      const res = await syncCloudCredentials();
+      const newlyAdded = Array.isArray(res?.newlyAddedPendingRequests) ? res.newlyAddedPendingRequests : [];
+      if (isAdmin && newlyAdded.length > 0) {
+        setLiveIncomingRequests((prev) => {
+          const seen = new Set(prev.map((r) => (r.email || '').toLowerCase()));
+          const merged = [...prev];
+          newlyAdded.forEach((req) => {
+            const reqEmail = (req?.email || '').toLowerCase();
+            if (reqEmail && !seen.has(reqEmail)) {
+              seen.add(reqEmail);
+              merged.unshift(req);
+            }
+          });
+          return merged.slice(0, 5);
+        });
+      }
+    } catch {
+      // ignore transient network errors
+    }
+  }, [syncCloudCredentials, isAdmin]);
+
+  // Nettoyer l'alerte flottante si les demandes affichées ont été validées/refusées
+  useEffect(() => {
+    if (liveIncomingRequests.length === 0) return;
+    const stillPendingEmails = new Set(pendingEmailsKey ? pendingEmailsKey.split(',') : []);
+    setLiveIncomingRequests((prev) =>
+      prev.filter((r) => stillPendingEmails.has((r.email || '').trim().toLowerCase()))
+    );
+  }, [pendingEmailsKey, liveIncomingRequests.length]);
 
   // Chargement initial + à chaque changement d'utilisateur
   useEffect(() => {
-    if (!email || !loadDataRoomFromCloud) return;
+    if (!email) return;
     lastLoadRef.current = Date.now();
-    loadDataRoomFromCloud();
-  }, [email, loadDataRoomFromCloud]);
+    loadDataRoomFromCloud?.();
+    triggerCredentialsSync();
+  }, [email, loadDataRoomFromCloud, triggerCredentialsSync]);
 
-  // Rafraîchissement au retour sur l'onglet (max toutes les 30 s)
+  // Polling automatique toutes les 30 s côté administrateur pour capter toute nouvelle demande d'accès en temps réel
+  useEffect(() => {
+    if (!isAdmin) return undefined;
+    const intervalId = setInterval(() => {
+      if (document.visibilityState === 'hidden') return;
+      triggerCredentialsSync();
+    }, 30000);
+    return () => clearInterval(intervalId);
+  }, [isAdmin, triggerCredentialsSync]);
+
+  // Rafraîchissement au retour sur l'onglet (immédiat/5s pour les demandes admin, 30s pour la Data Room)
   useEffect(() => {
     if (!email) return undefined;
     const onFocus = () => {
       if (document.visibilityState === 'hidden') return;
-      if (Date.now() - lastLoadRef.current < 30000) return;
-      lastLoadRef.current = Date.now();
-      loadDataRoomFromCloud?.();
+      const now = Date.now();
+      if (now - lastLoadRef.current >= 30000) {
+        lastLoadRef.current = now;
+        loadDataRoomFromCloud?.();
+      }
+      const credsThrottle = isAdmin ? 5000 : 30000;
+      if (now - lastCredsSyncRef.current >= credsThrottle) {
+        triggerCredentialsSync();
+      }
     };
     window.addEventListener('focus', onFocus);
     document.addEventListener('visibilitychange', onFocus);
@@ -49,7 +115,22 @@ export default function DataRoomCloudSync() {
       window.removeEventListener('focus', onFocus);
       document.removeEventListener('visibilitychange', onFocus);
     };
-  }, [email, loadDataRoomFromCloud]);
+  }, [email, isAdmin, loadDataRoomFromCloud, triggerCredentialsSync]);
+
+  // Indicateur clair dans le titre de l'onglet navigateur lorsque l'administrateur a des demandes en attente
+  useEffect(() => {
+    if (!isInvestorRoute) return undefined;
+    if (isAdmin && pendingCount > 0) {
+      document.title = `(${pendingCount}) Demande${pendingCount > 1 ? 's' : ''} d'accès en attente — ENR COURTAGE`;
+    } else if (isAdmin) {
+      document.title = DEFAULT_TITLE;
+    }
+    return () => {
+      if (isAdmin) {
+        document.title = DEFAULT_TITLE;
+      }
+    };
+  }, [isAdmin, pendingCount, isInvestorRoute]);
 
   // Demande explicite de confirmation admin (ex : avant un téléversement)
   useEffect(() => {
@@ -116,6 +197,61 @@ export default function DataRoomCloudSync() {
 
   return (
     <>
+      {/* Notification flottante instantanée lorsqu'une nouvelle demande d'accès arrive en temps réel */}
+      {liveIncomingRequests.length > 0 && isInvestorRoute && (
+        <div
+          style={{ zIndex: 99998 }}
+          className="fixed bottom-5 right-5 max-w-md w-[calc(100vw-2.5rem)] rounded-2xl shadow-2xl border-2 border-rose-500 bg-white overflow-hidden animate-in slide-in-from-bottom-4 duration-300 no-print"
+        >
+          <div className="bg-gradient-to-r from-rose-600 via-red-600 to-amber-500 px-4 py-2.5 flex items-center justify-between text-white">
+            <div className="flex items-center gap-2">
+              <span className="relative flex h-2.5 w-2.5">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75" />
+                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-white" />
+              </span>
+              <BellRing className="w-4 h-4 shrink-0" />
+              <span className="text-[11px] font-black uppercase tracking-wider">
+                Nouvelle demande d&apos;accès reçue
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setLiveIncomingRequests([])}
+              className="p-1 rounded-lg hover:bg-white/20 text-white transition cursor-pointer"
+              title="Fermer cette alerte"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+          <div className="p-4 space-y-3">
+            <div className="space-y-1.5">
+              {liveIncomingRequests.map((req) => (
+                <div key={req.email} className="flex items-start gap-2.5 text-xs">
+                  <ShieldAlert className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                  <div className="min-w-0">
+                    <div className="font-black text-slate-900 truncate">
+                      {req.name || 'Investisseur'}{req.company ? ` — ${req.company}` : ''}
+                    </div>
+                    <div className="text-[11px] text-slate-600 font-mono truncate">{req.email}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setLiveIncomingRequests([]);
+                navigate('/investisseurs/dashboard?adminTab=requests');
+              }}
+              className="w-full py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-black text-xs flex items-center justify-center gap-2 shadow-sm transition cursor-pointer"
+            >
+              <span>Examiner &amp; Valider la demande ({pendingCount})</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
+
       {(cloud.migrating || cloud.saving || (cloud.error && !authOpen)) && (
         <div
           style={{ zIndex: 99999 }}

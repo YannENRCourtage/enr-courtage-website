@@ -12,8 +12,8 @@ const FORMSPREE_ENDPOINT = 'https://formspree.io/f/mrblwazb';
 export async function fetchCloudCredentials() {
   try {
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 4000);
-    const res = await fetch(API_CREDENTIALS_URL, {
+    const timeoutId = setTimeout(() => controller.abort(), 8000);
+    const res = await fetch(`${API_CREDENTIALS_URL}?t=${Date.now()}`, {
       method: 'GET',
       headers: { 'Accept': 'application/json' },
       signal: controller.signal,
@@ -22,42 +22,97 @@ export async function fetchCloudCredentials() {
     clearTimeout(timeoutId);
     if (!res.ok) {
       console.warn('[CredentialsService] Réponse HTTP non-OK:', res.status);
-      return { passwords: {}, pendingRequests: [], networkError: true };
+      return { passwords: {}, pendingRequests: [], approvedInvestors: {}, rejectedEmails: [], networkError: true };
     }
     const data = await res.json();
     const passwords = data?.passwords || {};
     return {
       ...passwords,
       passwords,
-      pendingRequests: data?.pendingRequests || [],
+      pendingRequests: Array.isArray(data?.pendingRequests) ? data.pendingRequests : [],
+      approvedInvestors: data?.approvedInvestors || {},
+      rejectedEmails: Array.isArray(data?.rejectedEmails) ? data.rejectedEmails : [],
+      updatedAt: data?.updatedAt || null,
       networkError: false,
     };
   } catch (err) {
     console.warn('[CredentialsService] Erreur réseau / timeout lors de la sync cloud:', err?.message || err);
     // Si hors ligne ou réseau restreint, renvoyer un mapping vide avec indicateur d'erreur technique
-    return { passwords: {}, pendingRequests: [], networkError: true };
+    return { passwords: {}, pendingRequests: [], approvedInvestors: {}, rejectedEmails: [], networkError: true };
   }
 }
 
 export async function saveCloudRegistrationRequest(registrationData) {
+  const payload = JSON.stringify({
+    action: 'register-request',
+    email: (registrationData?.email || '').trim().toLowerCase(),
+    registrationData,
+  });
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const res = await fetch(API_CREDENTIALS_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: payload,
+      });
+      if (res.ok) {
+        return true;
+      }
+    } catch (err) {
+      console.warn(`saveCloudRegistrationRequest tentative ${attempt + 1}:`, err);
+    }
+    if (attempt === 0) {
+      await new Promise((r) => setTimeout(r, 600));
+    }
+  }
+  return false;
+}
+
+export async function resolveCloudRegistrationRequest({
+  action,
+  email,
+  newPassword = '',
+  investorName = '',
+  companyName = '',
+  investorProfile = null,
+}) {
+  const cleanEmail = (email || '').trim().toLowerCase();
+  if (!cleanEmail) return { success: false };
   try {
     const res = await fetch(API_CREDENTIALS_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
       body: JSON.stringify({
-        action: 'register-request',
-        email: (registrationData?.email || '').trim().toLowerCase(),
-        registrationData,
+        action,
+        email: cleanEmail,
+        newPassword: (newPassword || '').trim(),
+        investorName,
+        companyName,
+        investorProfile,
+        removeFromPending: true,
       }),
     });
-    return res.ok;
+    if (res.ok) {
+      const data = await res.json().catch(() => ({}));
+      return { success: true, ...data };
+    }
+    return { success: false };
   } catch (err) {
-    console.warn('saveCloudRegistrationRequest notice:', err);
-    return false;
+    console.warn('resolveCloudRegistrationRequest notice:', err);
+    return { success: false };
   }
 }
 
-export async function saveCloudPassword({ email, newPassword, investorName, companyName, action = 'reset-password' }) {
+export async function saveCloudPassword({
+  email,
+  newPassword,
+  investorName,
+  companyName,
+  action = 'reset-password',
+  investorProfile = null,
+  skipFormspree = false,
+}) {
   const cleanEmail = (email || '').trim().toLowerCase();
   const cleanPass = (newPassword || '').trim();
 
@@ -77,6 +132,7 @@ export async function saveCloudPassword({ email, newPassword, investorName, comp
         newPassword: cleanPass,
         investorName: investorName || '',
         companyName: companyName || '',
+        investorProfile,
         userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : '',
       }),
     });
@@ -88,34 +144,38 @@ export async function saveCloudPassword({ email, newPassword, investorName, comp
     console.warn('API cloud non joignable (mode autonome ou local):', err);
   }
 
-  // 2. Notification administrateur directe côté client (Garantie de réception doublée)
-  try {
-    const isReset = action === 'reset-password';
-    await fetch(FORMSPREE_ENDPOINT, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-      },
-      body: JSON.stringify({
-        _subject: `[${isReset ? 'RÉINITIALISATION' : 'MODIFICATION'} MOT DE PASSE] ${investorName || cleanEmail} (${companyName || 'Investisseur'})`,
-        type: isReset ? 'Réinitialisation autonome par l\'utilisateur' : 'Modification mot de passe',
-        investisseur: investorName || 'Investisseur Partenaire',
-        societe: companyName || 'Société',
-        email: cleanEmail,
-        nouveauMotDePasse: cleanPass,
-        dateHeure: new Date().toLocaleString('fr-FR', { timeZone: 'Europe/Paris' }),
-        support: typeof navigator !== 'undefined' ? (navigator.userAgent.includes('Mobile') ? 'Smartphone / Mobile' : 'Ordinateur / Desktop') : 'Inconnu',
-        userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : '',
-      }),
-    });
-  } catch (err) {
-    console.warn('Notification Formspree directe client échouée:', err);
+  // 2. Notification administrateur directe côté client (Garantie de réception doublée pour les resets utilisateur)
+  if (!skipFormspree && action !== 'validate-request' && action !== 'admin-add') {
+    try {
+      const isReset = action === 'reset-password';
+      await fetch(FORMSPREE_ENDPOINT, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+        },
+        body: JSON.stringify({
+          _subject: `[${isReset ? 'RÉINITIALISATION' : 'MODIFICATION'} MOT DE PASSE] ${investorName || cleanEmail} (${companyName || 'Investisseur'})`,
+          type: isReset ? 'Réinitialisation autonome par l\'utilisateur' : 'Modification mot de passe',
+          investisseur: investorName || 'Investisseur Partenaire',
+          societe: companyName || 'Société',
+          email: cleanEmail,
+          nouveauMotDePasse: cleanPass,
+          dateHeure: new Date().toLocaleString('fr-FR', { timeZone: 'Europe/Paris' }),
+          support: typeof navigator !== 'undefined' ? (navigator.userAgent.includes('Mobile') ? 'Smartphone / Mobile' : 'Ordinateur / Desktop') : 'Inconnu',
+          userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : '',
+        }),
+      });
+    } catch (err) {
+      console.warn('Notification Formspree directe client échouée:', err);
+    }
   }
 
   return {
     success: true,
     cloudPersisted: cloudSuccess,
     passwords: apiData?.passwords || {},
+    pendingRequests: apiData?.pendingRequests,
+    approvedInvestors: apiData?.approvedInvestors,
   };
 }

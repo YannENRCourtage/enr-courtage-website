@@ -77,18 +77,17 @@ export default function RegisterNdaModal({ isOpen, onClose }) {
         return;
       }
 
-      // Synchroniser la demande dans le Cloud (Vercel Blob) pour visibilité universelle par l'administrateur
-      saveCloudRegistrationRequest({
-        ...formData,
-        id: result.investor?.id,
-        status: 'pending',
-        userNdaSignedAt: new Date().toISOString(),
-        ndaText: result.investor?.ndaText,
-      }).catch(() => {});
-
-      // Notify admin via Formspree in background
-      try {
-        await fetch('https://formspree.io/f/mrblwazb', {
+      // Synchroniser la demande dans le Cloud (Vercel Blob) ET notifier par e-mail (Formspree) en parallèle
+      await Promise.allSettled([
+        saveCloudRegistrationRequest({
+          ...formData,
+          id: result.investor?.id,
+          status: 'pending',
+          userNdaSignedAt: result.investor?.userNdaSignedAt || new Date().toISOString(),
+          createdAt: result.investor?.createdAt || new Date().toISOString(),
+          ndaText: result.investor?.ndaText,
+        }),
+        fetch('https://formspree.io/f/mrblwazb', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -107,10 +106,10 @@ export default function RegisterNdaModal({ isOpen, onClose }) {
             statutNda: 'Signé électroniquement par l\'investisseur - En attente de contre-signature admin',
             dateDemande: new Date().toLocaleString('fr-FR'),
           }),
-        });
-      } catch (err) {
-        console.warn('Formspree notification notice:', err);
-      }
+        }).catch((err) => {
+          console.warn('Formspree notification notice:', err);
+        }),
+      ]);
 
       setIsSuccess(true);
     } catch (err) {

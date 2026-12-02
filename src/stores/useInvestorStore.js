@@ -17,7 +17,11 @@ import {
   authenticateAdmin,
   clearAdminToken,
 } from '@/services/dataRoomCloudService';
-import { fetchCloudCredentials, saveCloudPassword } from '@/services/credentialsService';
+import {
+  fetchCloudCredentials,
+  saveCloudPassword,
+  resolveCloudRegistrationRequest,
+} from '@/services/credentialsService';
 
 // Automatically request persistent storage & maximize quota on startup
 if (typeof window !== 'undefined') {
@@ -376,6 +380,9 @@ export const useInvestorStore = create(
 
       // Cache des mots de passe synchronisés via le Cloud (Vercel Blob)
       cloudCredentials: {},
+      cloudApprovedInvestors: {},
+      lastCredentialsSyncAt: null,
+      isSyncingCredentials: false,
 
       // List of all investors (starts with default admin and demo accounts, then persisted)
       investors: INVESTORS,
@@ -1462,31 +1469,17 @@ export const useInvestorStore = create(
         const defaultMatch = findInvestorMatch(INVESTORS);
         const storeMatch = findInvestorMatch(get().investors);
 
-        // Vérification explicite du statut si le compte existe dans le store mais n'est pas actif
-        if (storeMatch && !defaultMatch) {
-          if (storeMatch.status === 'pending') {
-            console.warn('[InvestorAuth] Compte en attente de validation admin:', storeMatch.email);
-            return {
-              success: false,
-              errorCode: 'ACCOUNT_PENDING',
-              error: 'Votre demande d\'accès et votre NDA sont en cours de validation par ENR COURTAGE. Vous recevrez vos identifiants dès l\'activation.',
-            };
-          }
-          if (storeMatch.status === 'rejected') {
-            console.warn('[InvestorAuth] Compte refusé/désactivé:', storeMatch.email);
-            return {
-              success: false,
-              errorCode: 'ACCOUNT_REJECTED',
-              error: 'Ce compte n\'est pas autorisé à accéder à l\'espace investisseur. Contactez contact@enr-courtage.fr.',
-            };
-          }
-        }
-
-        let investor = null;
-
-        // Check if there is a cloud-synced password override
+        // Check if there is a cloud-synced password override (prioritaire pour les comptes validés dans le cloud)
         const cloudCreds = get().cloudCredentials || {};
-        const cloudPass = cloudCreds[cleanEmail] || cloudCreds[normCleanEmail] || (defaultMatch ? cloudCreds[defaultMatch.email.trim().toLowerCase()] : '');
+        const cloudApprovedMap = get().cloudApprovedInvestors || {};
+        const cloudApprovedProfile =
+          cloudApprovedMap[cleanEmail] ||
+          cloudApprovedMap[normCleanEmail] ||
+          null;
+        const cloudPass =
+          cloudCreds[cleanEmail] ||
+          cloudCreds[normCleanEmail] ||
+          (defaultMatch ? cloudCreds[defaultMatch.email.trim().toLowerCase()] : '');
         const matchPasswordCandidate = (targetEmail, storedPass) => {
           if (!storedPass) return false;
           return (
@@ -1505,6 +1498,29 @@ export const useInvestorStore = create(
           )
         );
 
+        // Vérification explicite du statut si le compte existe dans le store mais n'est pas actif
+        if (storeMatch && !defaultMatch) {
+          if (storeMatch.status === 'rejected') {
+            console.warn('[InvestorAuth] Compte refusé/désactivé:', storeMatch.email);
+            return {
+              success: false,
+              errorCode: 'ACCOUNT_REJECTED',
+              error: 'Ce compte n\'est pas autorisé à accéder à l\'espace investisseur. Contactez contact@enr-courtage.fr.',
+            };
+          }
+          // Si un mot de passe cloud correspond (compte validé par l'admin), on ne bloque plus sur un état pending local obsolète
+          if (storeMatch.status === 'pending' && !isCloudPasswordMatch && !cloudApprovedProfile) {
+            console.warn('[InvestorAuth] Compte en attente de validation admin:', storeMatch.email);
+            return {
+              success: false,
+              errorCode: 'ACCOUNT_PENDING',
+              error: 'Votre demande d\'accès et votre NDA sont en cours de validation par ENR COURTAGE. Vous recevrez vos identifiants dès l\'activation.',
+            };
+          }
+        }
+
+        let investor = null;
+
         // Check against default authoritative investor
         if (defaultMatch && (isCloudPasswordMatch || matchPasswordCandidate(defaultMatch.email, defaultMatch.password))) {
           investor = {
@@ -1517,21 +1533,55 @@ export const useInvestorStore = create(
         if (!investor && storeMatch && (isCloudPasswordMatch || matchPasswordCandidate(storeMatch.email, storeMatch.password))) {
           investor = {
             ...storeMatch,
+            ...(cloudApprovedProfile || {}),
+            status: 'active',
+            ndaSignedByAdmin: true,
             password: isCloudPasswordMatch ? cloudPass : storeMatch.password,
           };
         }
 
+        // Si le compte a été validé par l'admin depuis un autre appareil (mot de passe présent dans le cloud)
+        if (!investor && isCloudPasswordMatch) {
+          investor = {
+            id: cloudApprovedProfile?.id || 'INV-CLOUD-' + Date.now(),
+            email: cleanEmail,
+            password: cloudPass,
+            name: cloudApprovedProfile?.name || cleanEmail.split('@')[0],
+            company: cloudApprovedProfile?.company || 'Partenaire M&A',
+            legalForm: cloudApprovedProfile?.legalForm || 'SAS',
+            headOffice: cloudApprovedProfile?.headOffice || '',
+            rcsNumber: cloudApprovedProfile?.rcsNumber || '',
+            rcsCity: cloudApprovedProfile?.rcsCity || '',
+            role: cloudApprovedProfile?.role || 'Investisseur',
+            phone: cloudApprovedProfile?.phone || '',
+            isAdmin: false,
+            status: 'active',
+            ndaSignedAt: cloudApprovedProfile?.ndaSignedAt || new Date().toISOString(),
+            ndaSignedByAdmin: true,
+            adminSignedAt: cloudApprovedProfile?.adminSignedAt || new Date().toISOString(),
+            allowedPortfolios: Array.isArray(cloudApprovedProfile?.allowedPortfolios)
+              ? cloudApprovedProfile.allowedPortfolios
+              : ['helios', 'faraday', 'edison'],
+            createdAt: cloudApprovedProfile?.createdAt || new Date().toISOString(),
+          };
+        }
+
         // If matched, synchronize store so user is updated with latest credentials
-        if (investor && defaultMatch) {
+        if (investor && (defaultMatch || isCloudPasswordMatch)) {
           const syncedUser = {
-            ...defaultMatch,
+            ...(defaultMatch || {}),
             ...investor,
-            password: investor.password || defaultMatch.password,
+            status: 'active',
+            ndaSignedByAdmin: true,
+            password: investor.password || defaultMatch?.password || cloudPass,
           };
           set((state) => ({
             investors: [
               syncedUser,
-              ...(state.investors || []).filter((i) => normalizeInvestorEmail(i.email) !== normCleanEmail),
+              ...(state.investors || []).filter((i) => {
+                const ie = (i.email || '').trim().toLowerCase();
+                return ie !== cleanEmail && normalizeInvestorEmail(ie) !== normCleanEmail;
+              }),
             ],
           }));
         }
@@ -1584,41 +1634,133 @@ export const useInvestorStore = create(
         };
       },
 
-      // Synchronisation périodique / au chargement des identifiants stockés dans le Cloud
+      // Synchronisation périodique / au chargement des identifiants & demandes d'accès stockés dans le Cloud
       syncCloudCredentials: async () => {
+        set({ isSyncingCredentials: true });
         try {
           const creds = await fetchCloudCredentials();
-          if (creds && typeof creds === 'object') {
-            const passwords = creds.passwords || creds;
+          if (creds && typeof creds === 'object' && !creds.networkError) {
+            const passwords = creds.passwords || {};
             const pendingRequests = Array.isArray(creds.pendingRequests) ? creds.pendingRequests : [];
+            const approvedInvestors = creds.approvedInvestors && typeof creds.approvedInvestors === 'object' ? creds.approvedInvestors : {};
+            const rejectedEmails = Array.isArray(creds.rejectedEmails)
+              ? creds.rejectedEmails.map((e) => String(e || '').trim().toLowerCase())
+              : [];
+            const pendingEmailSet = new Set(
+              pendingRequests.map((r) => (r?.email || '').trim().toLowerCase()).filter(Boolean)
+            );
+            const rejectedEmailSet = new Set(rejectedEmails.filter(Boolean));
+            const newlyAddedPendingRequests = [];
 
             set((state) => {
+              let updatedNotifications = [...(state.notifications || [])];
+
               let updatedInvestors = (state.investors || []).map((inv) => {
                 const invEmail = (inv.email || '').trim().toLowerCase();
                 const normInvEmail = normalizeInvestorEmail(invEmail);
                 const overridePass = passwords[invEmail] || passwords[normInvEmail];
+                const approvedProfile = approvedInvestors[invEmail] || approvedInvestors[normInvEmail];
+                let nextInv = inv;
+
                 if (overridePass && overridePass !== inv.password) {
-                  return { ...inv, password: overridePass };
+                  nextInv = { ...nextInv, password: overridePass };
                 }
-                return inv;
+
+                // Si le compte local était en attente mais a été validé dans le cloud (profil approuvé ou mot de passe actif)
+                if (
+                  nextInv.status === 'pending' &&
+                  !pendingEmailSet.has(invEmail) &&
+                  !rejectedEmailSet.has(invEmail) &&
+                  (approvedProfile || overridePass)
+                ) {
+                  nextInv = {
+                    ...nextInv,
+                    ...(approvedProfile || {}),
+                    password: overridePass || nextInv.password,
+                    status: 'active',
+                    ndaSignedByAdmin: true,
+                    ndaSignedAt: approvedProfile?.ndaSignedAt || nextInv.userNdaSignedAt || new Date().toISOString(),
+                  };
+                  updatedNotifications = updatedNotifications.map((n) =>
+                    n.target === 'admin' &&
+                    n.type === 'registration_request' &&
+                    (n.investorEmail || '').trim().toLowerCase() === invEmail
+                      ? { ...n, read: true }
+                      : n
+                  );
+                }
+
+                // Si la demande locale en attente a été refusée depuis un autre poste admin
+                if (nextInv.status === 'pending' && rejectedEmailSet.has(invEmail)) {
+                  nextInv = { ...nextInv, status: 'rejected' };
+                  updatedNotifications = updatedNotifications.map((n) =>
+                    n.target === 'admin' &&
+                    n.type === 'registration_request' &&
+                    (n.investorEmail || '').trim().toLowerCase() === invEmail
+                      ? { ...n, read: true }
+                      : n
+                  );
+                }
+
+                return nextInv;
               });
 
-              // Fusionner les éventuelles demandes en attente synchronisées dans le cloud
+              // Fusionner les investisseurs approuvés dans le cloud (visibilité multi-postes)
+              Object.values(approvedInvestors).forEach((ap) => {
+                const apEmail = (ap?.email || '').trim().toLowerCase();
+                if (!apEmail) return;
+                const alreadyExists = updatedInvestors.some((inv) => {
+                  const invEmail = (inv.email || '').trim().toLowerCase();
+                  return invEmail === apEmail || normalizeInvestorEmail(invEmail) === normalizeInvestorEmail(apEmail);
+                });
+                if (!alreadyExists) {
+                  updatedInvestors.unshift({
+                    ...ap,
+                    id: ap.id || 'INV-CLOUD-' + Date.now(),
+                    email: apEmail,
+                    password: passwords[apEmail] || ap.password || '',
+                    isAdmin: false,
+                    status: 'active',
+                    ndaSignedByAdmin: true,
+                  });
+                }
+              });
+
+              // Fusionner les demandes d'accès en attente synchronisées dans le cloud
               if (pendingRequests.length > 0) {
                 pendingRequests.forEach((req) => {
-                  const reqEmail = (req.email || '').trim().toLowerCase();
+                  const reqEmail = (req?.email || '').trim().toLowerCase();
                   if (!reqEmail) return;
-                  const alreadyExists = updatedInvestors.some((inv) => {
+                  const existingIdx = updatedInvestors.findIndex((inv) => {
                     const invEmail = (inv.email || '').trim().toLowerCase();
                     return invEmail === reqEmail || normalizeInvestorEmail(invEmail) === normalizeInvestorEmail(reqEmail);
                   });
-                  if (!alreadyExists) {
-                    updatedInvestors.unshift({
-                      id: req.id || 'INV-' + Date.now(),
+
+                  const repName = req.representativeName || req.name || 'Investisseur';
+                  const compName = req.companyName || req.company || '';
+                  const createdAt = req.createdAt || req.userNdaSignedAt || new Date().toISOString();
+                  const generatedNdaText =
+                    req.ndaText ||
+                    generateBilateralNdaText({
+                      companyName: compName || 'Société',
+                      legalForm: req.legalForm || 'SAS',
+                      headOffice: req.headOffice || '',
+                      rcsNumber: req.rcsNumber || '',
+                      rcsCity: req.rcsCity || '',
+                      representativeName: repName,
+                      representativeRole: req.representativeRole || req.role || 'Investisseur',
+                      dateStr: new Date(createdAt).toLocaleDateString('fr-FR'),
+                      adminSigned: false,
+                      userSigned: true,
+                    });
+
+                  if (existingIdx === -1) {
+                    const newPendingInvestor = {
+                      id: req.id || 'INV-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
                       email: reqEmail,
                       password: '',
-                      name: req.representativeName || req.name || 'Investisseur',
-                      company: req.companyName || req.company || '',
+                      name: repName,
+                      company: compName,
                       legalForm: req.legalForm || 'SAS',
                       headOffice: req.headOffice || '',
                       rcsNumber: req.rcsNumber || '',
@@ -1627,24 +1769,70 @@ export const useInvestorStore = create(
                       phone: req.phone || '',
                       isAdmin: false,
                       status: 'pending',
-                      userNdaSignedAt: req.userNdaSignedAt || req.createdAt || new Date().toISOString(),
+                      userNdaSignedAt: req.userNdaSignedAt || createdAt,
                       ndaSignedByAdmin: false,
-                      ndaText: req.ndaText || '',
-                      createdAt: req.createdAt || new Date().toISOString(),
-                    });
+                      adminSignedAt: null,
+                      ndaText: generatedNdaText,
+                      createdAt,
+                    };
+                    updatedInvestors.unshift(newPendingInvestor);
+                    newlyAddedPendingRequests.push(newPendingInvestor);
+                  } else if (updatedInvestors[existingIdx].status === 'pending') {
+                    // Compléter les champs manquants sans écraser les infos existantes
+                    updatedInvestors[existingIdx] = {
+                      ...updatedInvestors[existingIdx],
+                      name: updatedInvestors[existingIdx].name || repName,
+                      company: updatedInvestors[existingIdx].company || compName,
+                      phone: updatedInvestors[existingIdx].phone || req.phone || '',
+                      ndaText: updatedInvestors[existingIdx].ndaText || generatedNdaText,
+                    };
+                  }
+
+                  // Garantir la présence d'une notification admin dédiée pour toute demande en attente
+                  const isStillPending =
+                    existingIdx === -1 || updatedInvestors[existingIdx]?.status === 'pending';
+                  if (isStillPending) {
+                    const hasNotif = updatedNotifications.some(
+                      (n) =>
+                        n.target === 'admin' &&
+                        n.type === 'registration_request' &&
+                        (n.investorEmail || '').trim().toLowerCase() === reqEmail
+                    );
+                    if (!hasNotif) {
+                      updatedNotifications.unshift({
+                        id: 'notif-reg-' + reqEmail + '-' + Date.now(),
+                        target: 'admin',
+                        type: 'registration_request',
+                        title: `Nouvelle demande d'accès : ${repName}${compName ? ` (${compName})` : ''}`,
+                        message: `Demande d'accès Data Room & NDA signé électroniquement en attente de validation admin.`,
+                        investorEmail: reqEmail,
+                        investorName: repName,
+                        companyName: compName,
+                        createdAt,
+                        read: false,
+                        linkTab: 'requests',
+                      });
+                    }
                   }
                 });
               }
 
               return {
                 cloudCredentials: { ...(state.cloudCredentials || {}), ...passwords },
+                cloudApprovedInvestors: { ...(state.cloudApprovedInvestors || {}), ...approvedInvestors },
                 investors: updatedInvestors,
+                notifications: updatedNotifications,
+                lastCredentialsSyncAt: new Date().toISOString(),
+                isSyncingCredentials: false,
               };
             });
-            return creds;
+            return { ...creds, newlyAddedPendingRequests };
           }
+          set({ isSyncingCredentials: false });
+          return creds || {};
         } catch (err) {
           console.warn('Erreur sync cloud credentials:', err);
+          set({ isSyncingCredentials: false });
         }
         return {};
       },
@@ -1817,12 +2005,14 @@ export const useInvestorStore = create(
           id: 'notif-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
           target: 'admin',
           type: 'registration_request',
-          title: `Nouvelle demande d'inscription : ${formData.representativeName || 'Investisseur'} (${formData.companyName || ''})`,
-          message: `Demande d'accès Data Room & NDA signée reçue. En attente de validation.`,
+          title: `Nouvelle demande d'accès : ${formData.representativeName || 'Investisseur'}${formData.companyName ? ` (${formData.companyName})` : ''}`,
+          message: `Demande d'accès Data Room & NDA signé électroniquement en attente de validation admin.`,
           investorEmail: cleanEmail,
+          investorName: formData.representativeName || 'Investisseur',
+          companyName: formData.companyName || '',
           createdAt: new Date().toISOString(),
           read: false,
-          linkTab: 'users',
+          linkTab: 'requests',
         };
 
         set((state) => ({
@@ -1870,23 +2060,43 @@ export const useInvestorStore = create(
           return inv;
         });
 
-        set({ investors: updatedInvestors });
+        set((state) => {
+          const cleanValidatedEmail = validatedInvestor?.email?.trim().toLowerCase() || '';
+          const updatedNotifications = cleanValidatedEmail
+            ? (state.notifications || []).map((n) =>
+                n.target === 'admin' &&
+                n.type === 'registration_request' &&
+                (n.investorEmail || '').trim().toLowerCase() === cleanValidatedEmail
+                  ? { ...n, read: true }
+                  : n
+              )
+            : state.notifications || [];
+          return {
+            investors: updatedInvestors,
+            notifications: updatedNotifications,
+          };
+        });
 
         if (validatedInvestor?.email) {
           const cleanEmail = validatedInvestor.email.trim().toLowerCase();
-          saveCloudPassword({
+          resolveCloudRegistrationRequest({
+            action: 'validate-request',
             email: cleanEmail,
             newPassword: pass,
             investorName: validatedInvestor.name,
             companyName: validatedInvestor.company,
-            action: 'update-password',
+            investorProfile: validatedInvestor,
           }).catch((err) => {
-            console.warn('Erreur synchro cloud mot de passe:', err);
+            console.warn('Erreur synchro cloud validation demande:', err);
           });
           set((state) => ({
             cloudCredentials: {
               ...(state.cloudCredentials || {}),
               [cleanEmail]: pass,
+            },
+            cloudApprovedInvestors: {
+              ...(state.cloudApprovedInvestors || {}),
+              [cleanEmail]: validatedInvestor,
             },
           }));
         }
@@ -1928,10 +2138,30 @@ y.barberis@enr-courtage.fr
 
       // Admin action: Invalidate / reject request
       adminRejectInvestor: (investorId) => {
-        const updated = get().investors.map((inv) =>
-          inv.id === investorId ? { ...inv, status: 'rejected' } : inv
-        );
-        set({ investors: updated });
+        const targetInv = (get().investors || []).find((inv) => inv.id === investorId);
+        const cleanEmail = (targetInv?.email || '').trim().toLowerCase();
+        set((state) => ({
+          investors: state.investors.map((inv) =>
+            inv.id === investorId ? { ...inv, status: 'rejected' } : inv
+          ),
+          notifications: cleanEmail
+            ? (state.notifications || []).map((n) =>
+                n.target === 'admin' &&
+                n.type === 'registration_request' &&
+                (n.investorEmail || '').trim().toLowerCase() === cleanEmail
+                  ? { ...n, read: true }
+                  : n
+              )
+            : state.notifications || [],
+        }));
+        if (cleanEmail) {
+          resolveCloudRegistrationRequest({
+            action: 'reject-request',
+            email: cleanEmail,
+          }).catch((err) => {
+            console.warn('Erreur synchro cloud refus demande:', err);
+          });
+        }
         return { success: true };
       },
 
@@ -1998,7 +2228,28 @@ y.barberis@enr-courtage.fr
 
         set((state) => ({
           investors: [newUser, ...(state.investors || [])],
+          cloudCredentials: {
+            ...(state.cloudCredentials || {}),
+            [cleanEmail]: pass,
+          },
+          cloudApprovedInvestors: {
+            ...(state.cloudApprovedInvestors || {}),
+            [cleanEmail]: newUser,
+          },
         }));
+
+        if (cleanEmail && pass) {
+          resolveCloudRegistrationRequest({
+            action: 'admin-add',
+            email: cleanEmail,
+            newPassword: pass,
+            investorName: newUser.name,
+            companyName: newUser.company,
+            investorProfile: newUser,
+          }).catch((err) => {
+            console.warn('Erreur synchro cloud ajout investisseur:', err);
+          });
+        }
 
         return { success: true, user: newUser, password: pass };
       },
@@ -2150,9 +2401,26 @@ y.barberis@enr-courtage.fr
       },
 
       adminDeleteUser: (userId) => {
+        const targetInv = (get().investors || []).find((inv) => inv.id === userId);
+        const cleanEmail = (targetInv?.email || '').trim().toLowerCase();
         set((state) => ({
           investors: state.investors.filter((inv) => inv.id !== userId),
+          notifications: cleanEmail
+            ? (state.notifications || []).map((n) =>
+                n.target === 'admin' &&
+                n.type === 'registration_request' &&
+                (n.investorEmail || '').trim().toLowerCase() === cleanEmail
+                  ? { ...n, read: true }
+                  : n
+              )
+            : state.notifications || [],
         }));
+        if (cleanEmail && targetInv?.status === 'pending') {
+          resolveCloudRegistrationRequest({
+            action: 'delete-request',
+            email: cleanEmail,
+          }).catch(() => {});
+        }
         return { success: true };
       },
 
@@ -2627,7 +2895,7 @@ y.barberis@enr-courtage.fr
           : null;
 
         // eslint-disable-next-line no-unused-vars
-        const { dataRoomCloud, ...persistable } = state;
+        const { dataRoomCloud, isSyncingCredentials, ...persistable } = state;
         return {
           ...persistable,
           investors: leanInvestors,

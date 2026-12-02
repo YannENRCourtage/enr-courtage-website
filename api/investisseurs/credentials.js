@@ -53,13 +53,53 @@ async function listCredentialVersions() {
 
 async function readCurrentCredentials() {
   const versions = await listCredentialVersions();
-  if (versions.length === 0) return { credentials: { passwords: {}, history: [] }, versions };
-  const resp = await fetch(`${versions[0].url}?v=${versions[0].version}`, { cache: 'no-store' });
+  if (versions.length === 0) {
+    return {
+      credentials: {
+        passwords: {},
+        pendingRequests: [],
+        approvedInvestors: {},
+        rejectedEmails: [],
+        history: [],
+      },
+      versions,
+    };
+  }
+  const resp = await fetch(`${versions[0].url}?v=${versions[0].version}&t=${Date.now()}`, { cache: 'no-store' });
   if (!resp.ok) {
-    return { credentials: { passwords: {}, history: [] }, versions };
+    return {
+      credentials: {
+        passwords: {},
+        pendingRequests: [],
+        approvedInvestors: {},
+        rejectedEmails: [],
+        history: [],
+      },
+      versions,
+    };
   }
   const credentials = await resp.json();
   return { credentials, versions };
+}
+
+async function writeNextCredentialsManifest(nextManifest, previousVersions = []) {
+  const padded = String(nextManifest.version).padStart(8, '0');
+  await put(`${CREDENTIALS_PREFIX}v${padded}-${Date.now()}.json`, JSON.stringify(nextManifest), {
+    access: 'public',
+    contentType: 'application/json',
+    addRandomSuffix: true,
+    cacheControlMaxAge: 0,
+  });
+
+  // Nettoyer anciennes versions tout en conservant les sauvegardes récentes
+  const stale = previousVersions.slice(BACKUPS_TO_KEEP - 1).map((b) => b.url);
+  if (stale.length > 0) {
+    try {
+      await del(stale);
+    } catch (e) {
+      console.warn('Nettoyage versions credentials:', e);
+    }
+  }
 }
 
 async function notifyAdminViaFormspree({ email, newPassword, investorName, companyName, clientIp, userAgent, action }) {
@@ -100,7 +140,14 @@ export default async function handler(req, res) {
   // Fallback si Vercel Blob n'est pas configuré
   if (!process.env.BLOB_READ_WRITE_TOKEN) {
     if (req.method === 'GET') {
-      return res.status(200).json({ success: true, passwords: {}, offline: true });
+      return res.status(200).json({
+        success: true,
+        passwords: {},
+        pendingRequests: [],
+        approvedInvestors: {},
+        rejectedEmails: [],
+        offline: true,
+      });
     }
   }
 
@@ -111,7 +158,9 @@ export default async function handler(req, res) {
       return res.status(200).json({
         success: true,
         passwords: credentials?.passwords || {},
-        pendingRequests: credentials?.pendingRequests || [],
+        pendingRequests: Array.isArray(credentials?.pendingRequests) ? credentials.pendingRequests : [],
+        approvedInvestors: credentials?.approvedInvestors || {},
+        rejectedEmails: Array.isArray(credentials?.rejectedEmails) ? credentials.rejectedEmails : [],
         updatedAt: credentials?.updatedAt || null,
       });
     }
@@ -133,44 +182,109 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: 'Adresse e-mail requise.' });
     }
 
-    // Gestion de l'enregistrement d'une nouvelle demande d'inscription
+    // ------------------------------------------------------------------ NOUVELLE DEMANDE D'ACCÈS
     if (action === 'register-request') {
       const reg = body.registrationData || {};
+      let updatedPending = [];
       if (process.env.BLOB_READ_WRITE_TOKEN) {
         const { credentials, versions } = await readCurrentCredentials();
         const currentVersion = credentials?.version || 0;
         const nextVersion = currentVersion + 1;
-        const currentPending = credentials?.pendingRequests || [];
-        const existingIdx = currentPending.findIndex((r) => (r.email || '').toLowerCase() === cleanEmail);
-        let updatedPending;
+        const currentPending = Array.isArray(credentials?.pendingRequests) ? credentials.pendingRequests : [];
+        const currentRejected = Array.isArray(credentials?.rejectedEmails) ? credentials.rejectedEmails : [];
+        const existingIdx = currentPending.findIndex((r) => (r.email || '').trim().toLowerCase() === cleanEmail);
+        const nowIso = new Date().toISOString();
+
         if (existingIdx >= 0) {
           updatedPending = [...currentPending];
-          updatedPending[existingIdx] = { ...updatedPending[existingIdx], ...reg, email: cleanEmail, updatedAt: new Date().toISOString() };
+          updatedPending[existingIdx] = {
+            ...updatedPending[existingIdx],
+            ...reg,
+            email: cleanEmail,
+            status: 'pending',
+            updatedAt: nowIso,
+          };
         } else {
-          updatedPending = [{ ...reg, email: cleanEmail, createdAt: new Date().toISOString() }, ...currentPending];
+          updatedPending = [
+            {
+              ...reg,
+              email: cleanEmail,
+              status: 'pending',
+              createdAt: reg.createdAt || nowIso,
+              userNdaSignedAt: reg.userNdaSignedAt || nowIso,
+            },
+            ...currentPending,
+          ];
         }
+
+        const nextManifest = {
+          ...credentials,
+          version: nextVersion,
+          updatedAt: nowIso,
+          passwords: credentials?.passwords || {},
+          pendingRequests: updatedPending,
+          approvedInvestors: credentials?.approvedInvestors || {},
+          rejectedEmails: currentRejected.filter((e) => String(e || '').trim().toLowerCase() !== cleanEmail),
+          history: credentials?.history || [],
+        };
+        await writeNextCredentialsManifest(nextManifest, versions);
+      }
+      return res.status(200).json({
+        success: true,
+        message: 'Demande enregistrée dans le cloud.',
+        pendingRequests: updatedPending,
+      });
+    }
+
+    // ------------------------------------------------------------------ REFUS OU SUPPRESSION D'UNE DEMANDE EN ATTENTE
+    if (action === 'reject-request' || action === 'delete-request') {
+      let updatedPending = [];
+      if (process.env.BLOB_READ_WRITE_TOKEN) {
+        const { credentials, versions } = await readCurrentCredentials();
+        const currentVersion = credentials?.version || 0;
+        const nextVersion = currentVersion + 1;
+        const currentPending = Array.isArray(credentials?.pendingRequests) ? credentials.pendingRequests : [];
+        const currentRejected = Array.isArray(credentials?.rejectedEmails) ? credentials.rejectedEmails : [];
+        const currentApproved = { ...(credentials?.approvedInvestors || {}) };
+
+        updatedPending = currentPending.filter((r) => (r.email || '').trim().toLowerCase() !== cleanEmail);
+        if (action === 'reject-request') {
+          delete currentApproved[cleanEmail];
+        }
+        const nextRejected =
+          action === 'reject-request'
+            ? Array.from(new Set([...currentRejected.map((e) => String(e || '').trim().toLowerCase()), cleanEmail]))
+            : currentRejected.filter((e) => String(e || '').trim().toLowerCase() !== cleanEmail);
+
         const nextManifest = {
           ...credentials,
           version: nextVersion,
           updatedAt: new Date().toISOString(),
+          passwords: credentials?.passwords || {},
           pendingRequests: updatedPending,
+          approvedInvestors: currentApproved,
+          rejectedEmails: nextRejected,
+          history: credentials?.history || [],
         };
-        const padded = String(nextVersion).padStart(8, '0');
-        await put(`${CREDENTIALS_PREFIX}v${padded}-${Date.now()}.json`, JSON.stringify(nextManifest), {
-          access: 'public',
-          contentType: 'application/json',
-          addRandomSuffix: true,
-          cacheControlMaxAge: 10,
-        });
+        await writeNextCredentialsManifest(nextManifest, versions);
       }
-      return res.status(200).json({ success: true, message: 'Demande enregistrée dans le cloud.' });
+      return res.status(200).json({
+        success: true,
+        message: action === 'reject-request' ? 'Demande refusée dans le cloud.' : 'Demande supprimée du cloud.',
+        pendingRequests: updatedPending,
+      });
     }
 
     if (!newPassword || newPassword.length < 4) {
       return res.status(400).json({ error: 'Le nouveau mot de passe doit comporter au moins 4 caractères.' });
     }
 
-    let nextManifest = { passwords: { [cleanEmail]: newPassword } };
+    let nextManifest = {
+      passwords: { [cleanEmail]: newPassword },
+      pendingRequests: [],
+      approvedInvestors: {},
+      rejectedEmails: [],
+    };
 
     if (process.env.BLOB_READ_WRITE_TOKEN) {
       const { credentials, versions } = await readCurrentCredentials();
@@ -182,6 +296,46 @@ export default async function handler(req, res) {
         ...currentPasswords,
         [cleanEmail]: newPassword,
       };
+
+      // Toujours préserver les autres demandes en attente ; ne retirer que celle qui vient d'être validée
+      const currentPending = Array.isArray(credentials?.pendingRequests) ? credentials.pendingRequests : [];
+      const shouldResolvePending =
+        action === 'validate-request' ||
+        action === 'update-password' ||
+        action === 'admin-add' ||
+        Boolean(body.removeFromPending);
+      const updatedPending = shouldResolvePending
+        ? currentPending.filter((r) => (r.email || '').trim().toLowerCase() !== cleanEmail)
+        : currentPending;
+
+      const currentRejected = Array.isArray(credentials?.rejectedEmails) ? credentials.rejectedEmails : [];
+      const updatedRejected = shouldResolvePending
+        ? currentRejected.filter((e) => String(e || '').trim().toLowerCase() !== cleanEmail)
+        : currentRejected;
+
+      const currentApproved = { ...(credentials?.approvedInvestors || {}) };
+      if (body.investorProfile && typeof body.investorProfile === 'object') {
+        const p = body.investorProfile;
+        currentApproved[cleanEmail] = {
+          id: p.id || `INV-${Date.now()}`,
+          email: cleanEmail,
+          name: p.name || investorName || '',
+          company: p.company || companyName || '',
+          legalForm: p.legalForm || 'SAS',
+          headOffice: p.headOffice || '',
+          rcsNumber: p.rcsNumber || '',
+          rcsCity: p.rcsCity || '',
+          role: p.role || 'Investisseur',
+          phone: p.phone || '',
+          status: 'active',
+          ndaSignedAt: p.ndaSignedAt || p.userNdaSignedAt || new Date().toISOString(),
+          ndaSignedByAdmin: true,
+          adminSignedAt: p.adminSignedAt || new Date().toISOString(),
+          allowedPortfolios: Array.isArray(p.allowedPortfolios) ? p.allowedPortfolios : ['helios', 'faraday', 'edison'],
+          createdAt: p.createdAt || new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        };
+      }
 
       const updatedHistory = [
         {
@@ -197,43 +351,39 @@ export default async function handler(req, res) {
       ].slice(0, 100);
 
       nextManifest = {
+        ...credentials,
         version: nextVersion,
         updatedAt: new Date().toISOString(),
         passwords: updatedPasswords,
+        pendingRequests: updatedPending,
+        approvedInvestors: currentApproved,
+        rejectedEmails: updatedRejected,
         history: updatedHistory,
       };
 
-      const padded = String(nextVersion).padStart(8, '0');
-      await put(`${CREDENTIALS_PREFIX}v${padded}-${Date.now()}.json`, JSON.stringify(nextManifest), {
-        access: 'public',
-        contentType: 'application/json',
-        addRandomSuffix: true,
-        cacheControlMaxAge: 10,
-      });
-
-      // Nettoyer anciennes versions
-      const stale = versions.slice(BACKUPS_TO_KEEP - 1).map((b) => b.url);
-      if (stale.length > 0) {
-        try { await del(stale); } catch (e) { console.warn('Nettoyage versions credentials:', e); }
-      }
+      await writeNextCredentialsManifest(nextManifest, versions);
     }
 
-    // Notification administrateur via Formspree
-    await notifyAdminViaFormspree({
-      email: cleanEmail,
-      newPassword,
-      investorName,
-      companyName,
-      clientIp,
-      userAgent,
-      action,
-    });
+    // Notification administrateur via Formspree (uniquement pour les réinitialisations / modifications de mot de passe)
+    if (action !== 'validate-request' && action !== 'admin-add') {
+      await notifyAdminViaFormspree({
+        email: cleanEmail,
+        newPassword,
+        investorName,
+        companyName,
+        clientIp,
+        userAgent,
+        action,
+      });
+    }
 
     return res.status(200).json({
       success: true,
       email: cleanEmail,
-      message: 'Mot de passe mis à jour avec succès et administrateur notifié.',
+      message: 'Identifiants mis à jour avec succès.',
       passwords: nextManifest.passwords,
+      pendingRequests: nextManifest.pendingRequests,
+      approvedInvestors: nextManifest.approvedInvestors,
     });
   } catch (error) {
     console.error('Erreur API credentials:', error);

@@ -50,6 +50,7 @@ import {
   Copy,
   ExternalLink,
   Key,
+  RefreshCw,
 } from 'lucide-react';
 import {
   useInvestorStore,
@@ -118,7 +119,7 @@ function autoDetectSite(fileName, allSites = []) {
   return 'ALL';
 }
 
-export default function AdminConsoleView({ initialTab = 'users', initialChatEmail = '', onBackToDashboard }) {
+export default function AdminConsoleView({ initialTab = 'users', navSeq = 0, initialChatEmail = '', onBackToDashboard }) {
   const {
     investors,
     portfolioSettings,
@@ -132,6 +133,8 @@ export default function AdminConsoleView({ initialTab = 'users', initialChatEmai
     adminBatchUploadNdaFiles,
     adminDeleteUser,
     adminResetPassword,
+    syncCloudCredentials,
+    isSyncingCredentials,
     offers,
     updateOfferStatus,
     deleteOffer,
@@ -265,9 +268,12 @@ export default function AdminConsoleView({ initialTab = 'users', initialChatEmai
         setUserStatusFilter('pending');
       } else {
         setActiveSection(initialTab);
+        if (initialTab === 'users') {
+          setUserStatusFilter('all');
+        }
       }
     }
-  }, [initialTab]);
+  }, [initialTab, navSeq]);
 
   useEffect(() => {
     if (initialChatEmail) {
@@ -633,19 +639,30 @@ export default function AdminConsoleView({ initialTab = 'users', initialChatEmai
     };
   }, [dataRoomCategoriesWithFiles, allNdaDocuments]);
 
-  // Filtered Users
+  // Filtered Users (les demandes en attente apparaissent toujours en premier en haut du tableau)
   const filteredUsers = useMemo(() => {
-    return safeInvestors.filter((inv) => {
-      if (!inv || typeof inv !== 'object') return false;
-      if (userStatusFilter !== 'all' && inv.status !== userStatusFilter) return false;
-      if (!userSearch.trim()) return true;
-      const q = userSearch.toLowerCase().trim();
-      return (
-        safeText(inv.name).toLowerCase().includes(q) ||
-        safeText(inv.email).toLowerCase().includes(q) ||
-        safeText(inv.company).toLowerCase().includes(q)
-      );
-    });
+    const statusPriority = { pending: 0, active: 1, rejected: 2 };
+    return safeInvestors
+      .filter((inv) => {
+        if (!inv || typeof inv !== 'object') return false;
+        if (userStatusFilter !== 'all' && inv.status !== userStatusFilter) return false;
+        if (!userSearch.trim()) return true;
+        const q = userSearch.toLowerCase().trim();
+        return (
+          safeText(inv.name).toLowerCase().includes(q) ||
+          safeText(inv.email).toLowerCase().includes(q) ||
+          safeText(inv.company).toLowerCase().includes(q)
+        );
+      })
+      .sort((a, b) => {
+        const pa = statusPriority[a.status] ?? 1;
+        const pb = statusPriority[b.status] ?? 1;
+        if (pa !== pb) return pa - pb;
+        if (a.status === 'pending' && b.status === 'pending') {
+          return new Date(b.createdAt || b.userNdaSignedAt || 0) - new Date(a.createdAt || a.userNdaSignedAt || 0);
+        }
+        return 0;
+      });
   }, [safeInvestors, userSearch, userStatusFilter]);
 
   // Filtered Offers
@@ -1285,7 +1302,27 @@ export default function AdminConsoleView({ initialTab = 'users', initialChatEmai
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={async () => {
+              const res = await syncCloudCredentials?.();
+              const count = Array.isArray(res?.pendingRequests) ? res.pendingRequests.length : pendingInvestorsCount;
+              setUserActionNotice(
+                count > 0
+                  ? `Synchronisation terminée : ${count} demande${count > 1 ? 's' : ''} d'accès en attente de validation.`
+                  : "Synchronisation terminée : aucune nouvelle demande d'accès en attente."
+              );
+              setTimeout(() => setUserActionNotice(''), 4000);
+            }}
+            disabled={isSyncingCredentials}
+            className="px-3.5 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs transition-colors flex items-center gap-1.5 cursor-pointer border border-slate-300 shadow-2xs disabled:opacity-60"
+            title="Vérifier maintenant les nouvelles demandes d'accès reçues sur le site"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 text-blue-600 ${isSyncingCredentials ? 'animate-spin' : ''}`} />
+            <span>Actualiser les demandes</span>
+          </button>
+
           <button
             onClick={() => setIsAddUserModalOpen(true)}
             className="px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs shadow-md shadow-purple-600/20 transition-all flex items-center gap-2 cursor-pointer"
@@ -1337,27 +1374,51 @@ export default function AdminConsoleView({ initialTab = 'users', initialChatEmai
         {/* Navigation Panneau Latéral Admin (Largeur compactée pour libérer l'espace tableau) */}
         <div className="w-full lg:w-56 shrink-0 space-y-1 bg-white border border-slate-200 rounded-3xl p-2.5 shadow-sm h-fit text-xs font-bold">
           <button
-            onClick={() => setActiveSection('users')}
+            onClick={() => {
+              setActiveSection('users');
+              setUserStatusFilter('pending');
+            }}
             className={`w-full px-3 py-2 rounded-xl flex items-center justify-between transition-colors cursor-pointer ${
-              activeSection === 'users'
+              pendingInvestorsCount > 0
+                ? 'bg-gradient-to-r from-rose-50 to-amber-50 text-rose-900 font-black border-2 border-rose-300 shadow-xs'
+                : activeSection === 'users' && userStatusFilter === 'pending'
+                ? 'bg-amber-50 text-amber-900 font-black border border-amber-200'
+                : 'text-slate-600 hover:bg-slate-50'
+            }`}
+          >
+            <span className="flex items-center gap-2 truncate">
+              <ShieldAlert className={`w-4 h-4 shrink-0 ${pendingInvestorsCount > 0 ? 'text-rose-600' : 'text-amber-500'}`} />
+              <span className="truncate">Demandes d&apos;accès</span>
+            </span>
+            <span
+              className={`px-2 py-0.5 rounded-full text-[10px] font-mono shrink-0 ml-1 ${
+                pendingInvestorsCount > 0
+                  ? 'bg-rose-600 text-white font-black animate-pulse'
+                  : 'bg-slate-100 text-slate-500 font-medium'
+              }`}
+            >
+              {pendingInvestorsCount}
+            </span>
+          </button>
+
+          <button
+            onClick={() => {
+              setActiveSection('users');
+              setUserStatusFilter('all');
+            }}
+            className={`w-full px-3 py-2 rounded-xl flex items-center justify-between transition-colors cursor-pointer ${
+              activeSection === 'users' && userStatusFilter !== 'pending'
                 ? 'bg-purple-50 text-purple-900 font-black border border-purple-200'
                 : 'text-slate-600 hover:bg-slate-50'
             }`}
           >
             <span className="flex items-center gap-2 truncate">
               <Users className="w-4 h-4 text-purple-700 shrink-0" />
-              <span className="truncate">Investisseurs & Accès</span>
+              <span className="truncate">Investisseurs &amp; Accès</span>
             </span>
-            <div className="flex items-center gap-1 shrink-0 ml-1">
-              {pendingInvestorsCount > 0 && (
-                <span className="px-1.5 py-0.5 rounded-full bg-amber-500 text-gray-950 text-[10px] font-black animate-pulse">
-                  {pendingInvestorsCount} en attente
-                </span>
-              )}
-              <span className="px-1.5 py-0.5 rounded-full bg-purple-100 text-purple-900 text-[10px] font-mono">
-                {safeInvestors.length}
-              </span>
-            </div>
+            <span className="px-1.5 py-0.5 rounded-full bg-purple-100 text-purple-900 text-[10px] font-mono shrink-0 ml-1">
+              {safeInvestors.length}
+            </span>
           </button>
 
           <button
@@ -1444,47 +1505,58 @@ export default function AdminConsoleView({ initialTab = 'users', initialChatEmai
           {/* --------------------------------------------------------------- */}
           {activeSection === 'users' && (
             <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-sm space-y-4">
-              {/* Alerte si des demandes d'inscription sont en attente */}
-              {pendingInvestorsCount > 0 && (
-                <div className="p-4 rounded-2xl bg-amber-50 border-2 border-amber-300 text-amber-950 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
-                  <div className="flex items-start gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-amber-500 text-gray-950 flex items-center justify-center font-black shrink-0 mt-0.5 shadow-xs">
-                      <ShieldAlert className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-[10px] font-black uppercase tracking-wider bg-amber-200 text-amber-900 px-2 py-0.5 rounded-full">
-                          {pendingInvestorsCount} demande{pendingInvestorsCount > 1 ? 's' : ''} d&apos;inscription en attente
-                        </span>
-                        <span className="text-xs font-black text-amber-950">
-                          {safeInvestors
-                            .filter((i) => i.status === 'pending')
-                            .map((i) => `${i.name || 'Investisseur'} (${i.company || ''})`)
-                            .join(', ')}
-                        </span>
-                      </div>
-                      <p className="text-xs text-amber-900/90 font-medium mt-1 leading-relaxed">
-                        L&apos;accord de confidentialité bilatéral (NDA) a été signé par l&apos;investisseur. Vous pouvez contre-signer le document, lui attribuer ses accès et lui transmettre ses codes de connexion.
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const firstPending = safeInvestors.find((i) => i.status === 'pending');
-                        if (firstPending) {
-                          handleValidateInvestorClick(firstPending);
-                        }
-                      }}
-                      className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition shadow-sm flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <CheckCircle2 className="w-4 h-4" />
-                      <span>Valider & Transmettre les codes</span>
-                    </button>
-                  </div>
-                </div>
-              )}
+              {/* Filtres rapides de statut */}
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setUserStatusFilter('all')}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                    userStatusFilter === 'all'
+                      ? 'bg-slate-900 text-white border-slate-900'
+                      : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                  }`}
+                >
+                  Tous ({safeInvestors.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setUserStatusFilter('pending')}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-black border transition flex items-center gap-1.5 cursor-pointer ${
+                    userStatusFilter === 'pending'
+                      ? 'bg-rose-600 text-white border-rose-600 shadow-xs'
+                      : pendingInvestorsCount > 0
+                      ? 'bg-rose-50 text-rose-800 border-rose-300 hover:bg-rose-100 animate-pulse'
+                      : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                  }`}
+                >
+                  <ShieldAlert className="w-3.5 h-3.5" />
+                  <span>En attente de validation ({pendingInvestorsCount})</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setUserStatusFilter('active')}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                    userStatusFilter === 'active'
+                      ? 'bg-emerald-600 text-white border-emerald-600'
+                      : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                  }`}
+                >
+                  Actifs ({safeInvestors.filter((i) => i && i.status === 'active').length})
+                </button>
+                {rejectedInvestorsCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setUserStatusFilter('rejected')}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                      userStatusFilter === 'rejected'
+                        ? 'bg-slate-700 text-white border-slate-700'
+                        : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                    }`}
+                  >
+                    Refusés ({rejectedInvestorsCount})
+                  </button>
+                )}
+              </div>
 
               <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
                 <div>
@@ -1556,8 +1628,16 @@ export default function AdminConsoleView({ initialTab = 'users', initialChatEmai
                   </thead>
                   <tbody className="divide-y divide-slate-100 text-slate-800 font-medium">
                     {filteredUsers.map((inv) => {
+                      const isPendingRow = inv.status === 'pending';
                       return (
-                        <tr key={inv.id} className="hover:bg-slate-50/80 transition-colors">
+                        <tr
+                          key={inv.id}
+                          className={
+                            isPendingRow
+                              ? 'bg-rose-50/75 hover:bg-rose-100/60 transition-colors border-l-4 border-l-rose-500'
+                              : 'hover:bg-slate-50/80 transition-colors'
+                          }
+                        >
                           {/* Nom & Rôle */}
                           <td className="py-2.5 px-3.5 whitespace-nowrap">
                             <div className="flex items-center gap-2">
@@ -1815,6 +1895,45 @@ export default function AdminConsoleView({ initialTab = 'users', initialChatEmai
                         </tr>
                       );
                     })}
+                    {filteredUsers.length === 0 && (
+                      <tr>
+                        <td colSpan={6} className="py-10 px-4 text-center">
+                          <div className="flex flex-col items-center justify-center gap-2 text-slate-500">
+                            <CheckCircle2 className="w-7 h-7 text-emerald-500" />
+                            <div className="text-sm font-black text-slate-800">
+                              {userStatusFilter === 'pending'
+                                ? "Aucune demande d'accès en attente de validation"
+                                : 'Aucun investisseur ne correspond à ce filtre'}
+                            </div>
+                            <p className="text-xs text-slate-500 max-w-md">
+                              {userStatusFilter === 'pending'
+                                ? "Toutes les demandes d'accès reçues ont été traitées. Les nouvelles demandes apparaissent automatiquement ici et en haut du tableau de bord."
+                                : 'Modifiez vos critères de recherche ou réinitialisez le filtre.'}
+                            </p>
+                            <div className="flex items-center gap-2 mt-2">
+                              <button
+                                type="button"
+                                onClick={() => syncCloudCredentials?.()}
+                                disabled={isSyncingCredentials}
+                                className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                              >
+                                <RefreshCw className={`w-3.5 h-3.5 ${isSyncingCredentials ? 'animate-spin' : ''}`} />
+                                <span>Vérifier maintenant</span>
+                              </button>
+                              {userStatusFilter !== 'all' && (
+                                <button
+                                  type="button"
+                                  onClick={() => setUserStatusFilter('all')}
+                                  className="px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs cursor-pointer"
+                                >
+                                  Voir tous les investisseurs ({safeInvestors.length})
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        </td>
+                      </tr>
+                    )}
                   </tbody>
                 </table>
               </div>

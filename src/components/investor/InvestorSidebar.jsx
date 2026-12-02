@@ -214,18 +214,28 @@ export default function InvestorSidebar({
                 {/* 1. Demandes d'Accès & NDA */}
                 <button
                   onClick={() => handleAdminSelect('requests')}
-                  className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition text-left cursor-pointer ${
-                    adminActiveTab === 'requests'
+                  className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs transition text-left cursor-pointer ${
+                    pendingCount > 0
+                      ? 'bg-gradient-to-r from-rose-600/35 via-rose-500/25 to-amber-500/20 text-white border border-rose-400/80 font-black shadow-md shadow-rose-500/20 hover:from-rose-600/45 hover:to-amber-500/30'
+                      : adminActiveTab === 'requests'
                       ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40 font-bold shadow-sm'
-                      : 'text-gray-300 hover:bg-gray-800/60 hover:text-white'
+                      : 'text-gray-300 font-semibold hover:bg-gray-800/60 hover:text-white'
                   }`}
                 >
-                  <div className="flex items-center space-x-2.5">
-                    <ShieldAlert className="w-4 h-4 text-amber-400 shrink-0" />
-                    <span>Demandes Accès & NDA</span>
+                  <div className="flex items-center space-x-2.5 min-w-0">
+                    <div className="relative shrink-0">
+                      <ShieldAlert className={`w-4 h-4 ${pendingCount > 0 ? 'text-rose-300' : 'text-amber-400'}`} />
+                      {pendingCount > 0 && (
+                        <span className="absolute -top-1 -right-1 flex h-2 w-2">
+                          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-90" />
+                          <span className="relative inline-flex rounded-full h-2 w-2 bg-rose-500" />
+                        </span>
+                      )}
+                    </div>
+                    <span className="truncate">Demandes Accès &amp; NDA</span>
                   </div>
                   {pendingCount > 0 ? (
-                    <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-500 text-gray-950 animate-pulse">
+                    <span className="text-[10px] font-black min-w-[22px] text-center px-2 py-0.5 rounded-full bg-rose-500 text-white shadow-sm animate-pulse shrink-0 ml-1">
                       {pendingCount}
                     </span>
                   ) : (

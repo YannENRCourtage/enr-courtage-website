@@ -3,14 +3,17 @@ import { useNavigate } from 'react-router-dom';
 import {
   LogOut,
   ShieldCheck,
+  ShieldAlert,
   ArrowLeft,
   Menu,
   FileSignature,
   Bell,
+  BellRing,
   CheckCircle2,
   Lock,
   User,
   ExternalLink,
+  RefreshCw,
 } from 'lucide-react';
 import { useInvestorStore } from '@/stores/useInvestorStore';
 import EnrCourtageLogo from './EnrCourtageLogo';
@@ -37,10 +40,31 @@ export default function InvestorHeader({
     dismissBellNotifications,
     bellDismissedAt,
     messages,
+    syncCloudCredentials,
+    isSyncingCredentials,
   } = useInvestorStore();
   const [isNotifOpen, setIsNotifOpen] = useState(false);
 
   const isAdmin = currentInvestor?.email?.trim().toLowerCase() === 'y.barberis@enr-courtage.fr';
+  const pendingInvestors = React.useMemo(() => {
+    if (!isAdmin) return [];
+    return (Array.isArray(investors) ? investors : [])
+      .filter((i) => i && i.status === 'pending')
+      .sort((a, b) => new Date(b.createdAt || b.userNdaSignedAt || 0) - new Date(a.createdAt || a.userNdaSignedAt || 0));
+  }, [investors, isAdmin]);
+  const pendingEmailSet = React.useMemo(
+    () => new Set(pendingInvestors.map((i) => (i.email || '').trim().toLowerCase())),
+    [pendingInvestors]
+  );
+
+  const navigateToRequests = () => {
+    setIsNotifOpen(false);
+    if (onNavigateNotif) {
+      onNavigateNotif({ type: 'registration_request', linkTab: 'requests' });
+    } else {
+      navigate('/investisseurs/dashboard?adminTab=requests');
+    }
+  };
 
   // Dynamic count of unanswered messages
   // For Admin: Count of unique investor conversations where the LAST message was sent by the investor
@@ -80,19 +104,37 @@ export default function InvestorHeader({
   const userTarget = isAdmin ? 'admin' : (currentInvestor?.email || '').trim().toLowerCase();
   const userNotifications = (notifications || []).filter((n) => {
     if (isAdmin) {
+      // Éviter le doublon avec la section dédiée "Demandes d'accès en attente" dans le popover
+      if (
+        n.type === 'registration_request' &&
+        pendingEmailSet.has((n.investorEmail || '').trim().toLowerCase())
+      ) {
+        return false;
+      }
       return n.target === 'admin';
     }
     return n.target && n.target.toLowerCase() === userTarget;
   });
 
-  // Notifications sur la cloche pour messages et offres reçus
+  // Notifications sur la cloche : demandes d'accès en attente (toujours actives tant que non traitées), messages et offres
   const bellNotificationData = React.useMemo(() => {
     if (isAdmin) {
       const dismissedTime = bellDismissedAt || 0;
-      // 1. Notifications non lues ciblant l'admin
-      const unreadList = (notifications || []).filter((n) => n.target === 'admin' && !n.read);
+      // 1. Demandes d'accès en attente : TOUJOURS comptabilisées tant que non validées/refusées
+      const pendingAccessCount = pendingInvestors.length;
 
-      // 2. Nouveaux messages investisseurs reçus depuis le dernier clic sur la cloche
+      // 2. Autres notifications non lues ciblant l'admin (hors doublons des demandes déjà comptées)
+      const unreadList = (notifications || []).filter(
+        (n) =>
+          n.target === 'admin' &&
+          !n.read &&
+          !(
+            n.type === 'registration_request' &&
+            pendingEmailSet.has((n.investorEmail || '').trim().toLowerCase())
+          )
+      );
+
+      // 3. Nouveaux messages investisseurs reçus depuis le dernier clic sur la cloche
       const newMessages = (messages || []).filter(
         (m) =>
           m.from === 'investor' &&
@@ -100,7 +142,7 @@ export default function InvestorHeader({
           !unreadList.some((n) => n.type === 'message' && n.createdAt === m.createdAt)
       );
 
-      // 3. Nouvelles offres investisseurs reçues depuis le dernier clic sur la cloche
+      // 4. Nouvelles offres investisseurs reçues depuis le dernier clic sur la cloche
       const newOffers = (offers || []).filter(
         (o) =>
           o.status === 'submitted' &&
@@ -108,9 +150,10 @@ export default function InvestorHeader({
           !unreadList.some((n) => n.type === 'offer' && n.id === o.id)
       );
 
-      const totalCount = unreadList.length + newMessages.length + newOffers.length;
+      const totalCount = pendingAccessCount + unreadList.length + newMessages.length + newOffers.length;
       return {
         count: totalCount,
+        pendingAccessCount,
         hasNotification: totalCount > 0,
       };
     } else {
@@ -120,10 +163,11 @@ export default function InvestorHeader({
       );
       return {
         count: myNotifs.length,
+        pendingAccessCount: 0,
         hasNotification: myNotifs.length > 0,
       };
     }
-  }, [isAdmin, notifications, messages, offers, bellDismissedAt, currentInvestor]);
+  }, [isAdmin, pendingInvestors, pendingEmailSet, notifications, messages, offers, bellDismissedAt, currentInvestor]);
 
   const handleToggleNotif = () => {
     setIsNotifOpen((prev) => !prev);
@@ -193,8 +237,26 @@ export default function InvestorHeader({
 
 
 
-        {/* Right Side: Profile Card, Notification Bell & Logout */}
-        <div className="flex items-center gap-3">
+        {/* Right Side: Admin Pending Access Pill, Profile Card, Notification Bell & Logout */}
+        <div className="flex items-center gap-2.5 sm:gap-3">
+          {isAdmin && pendingInvestors.length > 0 && (
+            <button
+              type="button"
+              onClick={navigateToRequests}
+              className="inline-flex items-center gap-2 px-3 sm:px-3.5 py-2 rounded-xl bg-gradient-to-r from-rose-600 to-amber-500 hover:from-rose-700 hover:to-amber-600 text-white text-xs font-black shadow-md shadow-rose-500/25 transition cursor-pointer shrink-0 active:scale-[0.98]"
+              title="Cliquer pour examiner et valider les demandes d'accès en attente"
+            >
+              <span className="relative flex h-2.5 w-2.5 shrink-0">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-85" />
+                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-white" />
+              </span>
+              <ShieldAlert className="w-4 h-4 shrink-0" />
+              <span className="whitespace-nowrap">
+                {pendingInvestors.length} demande{pendingInvestors.length > 1 ? 's' : ''} d&apos;accès en attente
+              </span>
+            </button>
+          )}
+
           {currentInvestor && (
             <div className="flex items-center gap-3 px-4 py-2 rounded-xl bg-slate-50 border border-slate-200 shadow-2xs shrink-0 min-w-[190px] sm:min-w-[240px]">
               <div className="w-8 h-8 rounded-xl bg-blue-600 text-white font-black text-xs flex items-center justify-center shrink-0 overflow-hidden shadow-2xs">
@@ -230,18 +292,28 @@ export default function InvestorHeader({
           <div className="relative">
             <button
               onClick={handleToggleNotif}
-              className="relative p-2 rounded-xl text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer border border-transparent hover:border-slate-200"
+              className={`relative p-2 rounded-xl transition-colors cursor-pointer border ${
+                bellNotificationData.pendingAccessCount > 0
+                  ? 'bg-rose-50 text-rose-600 border-rose-300 hover:bg-rose-100 shadow-xs'
+                  : 'text-slate-500 hover:text-slate-800 hover:bg-slate-100 border-transparent hover:border-slate-200'
+              }`}
               title={
-                bellNotificationData.hasNotification
-                  ? `${bellNotificationData.count} notification(s) M&A (cliquer pour effacer)`
+                bellNotificationData.pendingAccessCount > 0
+                  ? `${bellNotificationData.pendingAccessCount} demande(s) d'accès en attente de validation`
+                  : bellNotificationData.hasNotification
+                  ? `${bellNotificationData.count} notification(s) M&A`
                   : 'Notifications M&A'
               }
             >
-              <Bell className="w-4 h-4" />
+              {bellNotificationData.pendingAccessCount > 0 ? (
+                <BellRing className="w-4 h-4" />
+              ) : (
+                <Bell className="w-4 h-4" />
+              )}
               {bellNotificationData.hasNotification && (
                 <>
                   <span className="absolute top-1 right-1 w-2.5 h-2.5 bg-rose-500 rounded-full animate-ping" />
-                  <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-black flex items-center justify-center shadow-xs">
+                  <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-black flex items-center justify-center shadow-xs">
                     {bellNotificationData.count > 9 ? '9+' : bellNotificationData.count}
                   </span>
                 </>
@@ -258,13 +330,69 @@ export default function InvestorHeader({
                       Notifications M&A
                     </span>
                   </div>
-                  <span className="text-[10px] bg-slate-100 text-slate-600 font-bold px-2 py-0.5 rounded-full">
-                    {userNotifications.length} reçue{userNotifications.length > 1 ? 's' : ''}
-                  </span>
+                  <div className="flex items-center gap-1.5">
+                    {isAdmin && syncCloudCredentials && (
+                      <button
+                        type="button"
+                        onClick={() => syncCloudCredentials()}
+                        disabled={isSyncingCredentials}
+                        className="p-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 transition cursor-pointer disabled:opacity-50"
+                        title="Vérifier les nouvelles demandes dans le cloud"
+                      >
+                        <RefreshCw className={`w-3 h-3 ${isSyncingCredentials ? 'animate-spin' : ''}`} />
+                      </button>
+                    )}
+                    <span className="text-[10px] bg-slate-100 text-slate-600 font-bold px-2 py-0.5 rounded-full">
+                      {pendingInvestors.length + userNotifications.length} alerte
+                      {pendingInvestors.length + userNotifications.length > 1 ? 's' : ''}
+                    </span>
+                  </div>
                 </div>
 
-                <div className="max-h-72 overflow-y-auto space-y-2 pr-0.5">
-                  {userNotifications.length === 0 ? (
+                <div className="max-h-80 overflow-y-auto space-y-2 pr-0.5">
+                  {/* Section prioritaire : Demandes d'accès en attente (Admin) */}
+                  {isAdmin && pendingInvestors.length > 0 && (
+                    <div className="space-y-2 pb-2 border-b border-rose-100">
+                      <div className="flex items-center justify-between px-1">
+                        <span className="text-[10px] font-black uppercase tracking-wider text-rose-700 flex items-center gap-1">
+                          <ShieldAlert className="w-3.5 h-3.5 text-rose-600" />
+                          <span>Demandes d&apos;accès en attente ({pendingInvestors.length})</span>
+                        </span>
+                      </div>
+                      {pendingInvestors.map((inv) => (
+                        <div
+                          key={inv.id || inv.email}
+                          onClick={navigateToRequests}
+                          className="p-3 rounded-xl border-2 border-rose-300 bg-gradient-to-r from-rose-50 to-amber-50/70 text-rose-950 transition-all cursor-pointer hover:shadow-sm hover:border-rose-400"
+                        >
+                          <div className="flex items-start justify-between gap-2 mb-1">
+                            <span className="font-black text-xs leading-snug text-rose-900">
+                              {inv.name || 'Nouvel investisseur'} — {inv.company || 'Société'}
+                            </span>
+                            <span className="text-[10px] text-rose-700 shrink-0 font-mono font-bold">
+                              {inv.userNdaSignedAt || inv.createdAt
+                                ? new Date(inv.userNdaSignedAt || inv.createdAt).toLocaleDateString('fr-FR', {
+                                    day: '2-digit',
+                                    month: '2-digit',
+                                    hour: '2-digit',
+                                    minute: '2-digit',
+                                  })
+                                : 'Nouveau'}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-slate-700 font-mono truncate">{inv.email}</p>
+                          <p className="text-[11px] text-amber-900 font-semibold mt-1">
+                            NDA signé électroniquement • En attente de validation admin
+                          </p>
+                          <span className="text-[11px] font-black text-rose-700 hover:underline mt-1.5 inline-block">
+                            Examiner &amp; Valider la demande →
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {pendingInvestors.length === 0 && userNotifications.length === 0 ? (
                     <div className="py-8 text-center text-slate-400 text-xs">
                       Aucune nouvelle notification pour le moment.
                     </div>
@@ -276,6 +404,15 @@ export default function InvestorHeader({
                           setIsNotifOpen(false);
                           if (onNavigateNotif) {
                             onNavigateNotif(notif);
+                          } else if (isAdmin) {
+                            const targetTab =
+                              notif.linkTab ||
+                              (notif.type === 'registration_request'
+                                ? 'requests'
+                                : notif.type === 'offer' || notif.type === 'counter_proposal'
+                                ? 'offers'
+                                : 'messages');
+                            navigate(`/investisseurs/dashboard?adminTab=${targetTab}`);
                           }
                         }}
                         className={`p-3 rounded-xl border text-xs transition-all cursor-pointer hover:scale-[1.01] hover:shadow-xs active:scale-[0.99] ${
@@ -284,7 +421,7 @@ export default function InvestorHeader({
                             : notif.type === 'offer_accepted'
                             ? 'bg-emerald-50/60 border-emerald-200 text-emerald-950 hover:bg-emerald-100/70'
                             : notif.type === 'registration_request'
-                            ? 'bg-purple-50/60 border-purple-200 text-purple-950 hover:bg-purple-100/70'
+                            ? 'bg-rose-50/70 border-rose-200 text-rose-950 hover:bg-rose-100/70'
                             : 'bg-blue-50/50 border-blue-200 text-blue-950 hover:bg-blue-100/70'
                         }`}
                       >
@@ -301,7 +438,7 @@ export default function InvestorHeader({
                         </div>
                         <p className="text-[11px] text-slate-600 leading-relaxed">{notif.message}</p>
                         <span className="text-[10px] font-bold text-blue-600 hover:underline mt-1.5 inline-block">
-                          Ouvrir l'échange →
+                          {notif.type === 'registration_request' ? 'Voir la demande →' : "Ouvrir l'échange →"}
                         </span>
                       </div>
                     ))

@@ -48,6 +48,7 @@ import Bess24hInteractiveTimeline from './Bess24hInteractiveTimeline';
 import { investorService } from '@/services/investorService';
 import InvestorHeader from './InvestorHeader';
 import InvestorSidebar from './InvestorSidebar';
+import AdminPendingRequestsBanner from './AdminPendingRequestsBanner';
 import InteractiveMap from './InteractiveMap';
 import TeaserSitesTable from './TeaserSitesTable';
 import DataRoomSection from './DataRoomSection';
@@ -529,10 +530,26 @@ export default function PortfolioDetailPage() {
           showBackToDashboard={true}
           pageTitle={`ENR COURTAGE M&A • PORTEFEUILLE CONSOLIDÉ ${isPv ? 'PV' : 'BESS'} ${displayPower}`}
           onOpenNda={() => setIsNdaModalOpen(true)}
+          onNavigateNotif={(notif) => {
+            const targetTab =
+              notif?.linkTab ||
+              (notif?.type === 'registration_request'
+                ? 'requests'
+                : notif?.type === 'offer' || notif?.type === 'counter_proposal'
+                ? 'offers'
+                : 'messages');
+            navigate(`/investisseurs/dashboard?adminTab=${targetTab}`);
+          }}
         />
 
         {/* MAIN SCROLLABLE CONTENT */}
         <main className="flex-grow overflow-y-auto">
+          <div className="max-w-7xl mx-auto px-4 sm:px-12 pt-5 empty:hidden">
+            <AdminPendingRequestsBanner
+              className="mb-0"
+              onOpenRequestsTab={() => navigate('/investisseurs/dashboard?adminTab=requests')}
+            />
+          </div>
 
           {/* ============================================================= */}
           {/* SECTION 1 — HERO PORTEFEUILLE                                 */}
