@@ -2238,8 +2238,9 @@ export const useInvestorStore = create(
         }
 
         // Generate email template
+        const firstName = String(validatedInvestor?.name || '').trim().split(/\s+/)[0] || '';
         const emailSubject = `Validation de votre accès Espace Investisseurs ENR Courtage & NDA contre-signé`;
-        const emailBody = `Bonjour ${validatedInvestor?.name || ''},
+        const emailBody = `Bonjour${firstName ? ` ${firstName}` : ''},
 
 Nous avons le plaisir de vous confirmer la validation de votre demande d'accès à la plateforme de cession de portefeuilles d'ENR Courtage, ainsi que la contre-signature de notre accord de confidentialité bilatéral (NDA).
 
@@ -2248,9 +2249,7 @@ Vos identifiants personnels de connexion sont les suivants :
 - Identifiant (e-mail) : ${validatedInvestor?.email}
 - Mot de passe : ${pass}
 
-Nous restons à votre entière disposition pour tout échange complémentaire.
-
-Cordialement.`;
+Nous restons à votre entière disposition pour tout échange complémentaire.`;
 
         return {
           success: true,

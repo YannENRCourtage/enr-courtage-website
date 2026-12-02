@@ -346,7 +346,8 @@ export default function AdminValidationModal({
 
   // Copy User Access Email Template
   const handleCopyUserAccessEmail = (user) => {
-    const emailBody = `Bonjour ${user.name || ''},
+    const firstName = String(user?.name || '').trim().split(/\s+/)[0] || '';
+    const emailBody = `Bonjour${firstName ? ` ${firstName}` : ''},
 
 Nous avons le plaisir de vous confirmer la validation de votre demande d'accès à la plateforme de cession de portefeuilles d'ENR Courtage, ainsi que la contre-signature de notre accord de confidentialité bilatéral (NDA).
 
@@ -355,9 +356,7 @@ Vos identifiants personnels de connexion sont les suivants :
 - Identifiant (e-mail) : ${user.email}
 - Mot de passe : ${user.password}
 
-Nous restons à votre entière disposition pour tout échange complémentaire.
-
-Cordialement.`;
+Nous restons à votre entière disposition pour tout échange complémentaire.`;
 
     navigator.clipboard.writeText(emailBody);
     setCopiedUserAccessId(user.id);
