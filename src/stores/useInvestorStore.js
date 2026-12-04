@@ -29,6 +29,24 @@ if (typeof window !== 'undefined') {
   ensurePersistentStorage().catch(() => {});
 }
 
+// Met à jour automatiquement les textes de NDA déjà signés (capital holding ENR PV HOLDING 110 000 € & RCS 881 890 982)
+function migrateLegacyNdaText(rawText) {
+  const text = typeof rawText === 'string' ? rawText : String(rawText || '');
+  if (!text) return text;
+  const updatedEnrParagraph =
+    'SAS, société par actions simplifiée, filiale détenue à 100 % par la société holding ENR PV HOLDING (SAS au capital social de 110 000 €, RCS Périgueux n° 908 565 195), dont le siège social est situé au 7 RUE GUTENBERG 33700 MERIGNAC, France, immatriculée au Registre du Commerce et des Sociétés de Bordeaux sous le numéro 881 890 982, représentée par Monsieur Yann BARBERIS, en sa qualité de Président.';
+  return text
+    .replace(
+      /SAS, société par actions simplifiée, dont le siège social est situé au 7 RUE GUTENBERG 33700 MERIGNAC, France, immatriculée au Registre du Commerce et des Sociétés sous le numéro 881 500 552, représentée par Monsieur Yann BARBERIS, en sa qualité de Président\./g,
+      updatedEnrParagraph
+    )
+    .replace(
+      /Société par actions simplifiée au capital (?:social )?de 1 000 €, (?:dont le )?siège social (?:est situé|sis) 7 RUE GUTENBERG,? 33700 M[ÉE]RIGNAC, (?:immatriculée au )?RCS (?:de )?Bordeaux (?:sous le numéro|n°) 881 500 552/gi,
+      'Société par actions simplifiée, filiale détenue à 100 % par la société holding ENR PV HOLDING (SAS au capital social de 110 000 €, RCS Périgueux n° 908 565 195), dont le siège social est situé 7 RUE GUTENBERG, 33700 MÉRIGNAC, immatriculée au RCS de Bordeaux sous le numéro 881 890 982'
+    )
+    .replace(/881 500 552/g, '881 890 982');
+}
+
 // ============================================================================
 // SYNCHRONISATION CLOUD DE LA DATA ROOM (Vercel Blob via /api/dataroom)
 // Les documents et leur liste sont partagés pour tous les utilisateurs.
@@ -1843,7 +1861,7 @@ export const useInvestorStore = create(
                   const repName = req.representativeName || req.name || 'Investisseur';
                   const compName = req.companyName || req.company || '';
                   const createdAt = req.createdAt || req.userNdaSignedAt || new Date().toISOString();
-                  const generatedNdaText =
+                  const generatedNdaText = migrateLegacyNdaText(
                     req.ndaText ||
                     generateBilateralNdaText({
                       companyName: compName || 'Société',
@@ -1856,7 +1874,8 @@ export const useInvestorStore = create(
                       dateStr: new Date(createdAt).toLocaleDateString('fr-FR'),
                       adminSigned: false,
                       userSigned: true,
-                    });
+                    })
+                  );
 
                   if (existingIdx === -1) {
                     const newPendingInvestor = {
@@ -1888,7 +1907,7 @@ export const useInvestorStore = create(
                       name: updatedInvestors[existingIdx].name || repName,
                       company: updatedInvestors[existingIdx].company || compName,
                       phone: updatedInvestors[existingIdx].phone || req.phone || '',
-                      ndaText: updatedInvestors[existingIdx].ndaText || generatedNdaText,
+                      ndaText: migrateLegacyNdaText(updatedInvestors[existingIdx].ndaText || generatedNdaText),
                     };
                   }
 
@@ -3103,6 +3122,7 @@ Nous restons à votre entière disposition pour tout échange complémentaire.`;
           const isRealAdmin = state.currentInvestor.email?.trim().toLowerCase() === 'y.barberis@enr-courtage.fr';
           state.currentInvestor = {
             ...state.currentInvestor,
+            ndaText: migrateLegacyNdaText(state.currentInvestor.ndaText),
             isAdmin: isRealAdmin,
           };
         }
@@ -3167,7 +3187,7 @@ Nous restons à votre entière disposition pour tout échange complémentaire.`;
             rcsCity: typeof inv.rcsCity === 'string' ? inv.rcsCity : String(inv.rcsCity || ''),
             password: typeof inv.password === 'string' ? inv.password : String(inv.password || ''),
             divers: typeof inv.divers === 'string' ? inv.divers : String(inv.divers || ''),
-            ndaText: typeof inv.ndaText === 'string' ? inv.ndaText : String(inv.ndaText || ''),
+            ndaText: migrateLegacyNdaText(typeof inv.ndaText === 'string' ? inv.ndaText : String(inv.ndaText || '')),
             ndaFileName: typeof inv.ndaFileName === 'string' && inv.ndaFileName.trim() ? inv.ndaFileName : (inv.hasUploadedSignedNda ? (inv.company ? `ACCORD DE CONFIDENTIALITÉ ${inv.company} x ENR Courtage signé.pdf` : 'Document_NDA_Signe.pdf') : ''),
             ndaFileSize: Number(inv.ndaFileSize) || 0,
             hasUploadedSignedNda: !!inv.hasUploadedSignedNda,

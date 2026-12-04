@@ -440,7 +440,7 @@ export const INVESTORS = [
 ENTRE LES SOUSSIGNÉS :
 
 1. ENR COURTAGE,
-SAS, société par actions simplifiée, dont le siège social est situé au 7 RUE GUTENBERG 33700 MERIGNAC, France, immatriculée au Registre du Commerce et des Sociétés sous le numéro 881 500 552, représentée par Monsieur Yann BARBERIS, en sa qualité de Président.
+SAS, société par actions simplifiée, filiale détenue à 100 % par la société holding ENR PV HOLDING (SAS au capital social de 110 000 €, RCS Périgueux n° 908 565 195), dont le siège social est situé au 7 RUE GUTENBERG 33700 MERIGNAC, France, immatriculée au Registre du Commerce et des Sociétés de Bordeaux sous le numéro 881 890 982, représentée par Monsieur Yann BARBERIS, en sa qualité de Président.
 (Ci-après désignée la "Partie Divulgatrice")
 
 ET
@@ -1437,7 +1437,7 @@ export function generateExclusiveMandateText({
 ENTRE LES SOUSSIGNÉS :
 
 1. ENR COURTAGE SAS
-Société par actions simplifiée au capital social de 1 000 €, dont le siège social est situé 7 RUE GUTENBERG, 33700 MÉRIGNAC, immatriculée au RCS de Bordeaux sous le numéro 881 500 552, représentée par Monsieur Yann BARBERIS en sa qualité de Président,
+Société par actions simplifiée, filiale détenue à 100 % par la société holding ENR PV HOLDING (SAS au capital social de 110 000 €, RCS Périgueux n° 908 565 195), dont le siège social est situé 7 RUE GUTENBERG, 33700 MÉRIGNAC, immatriculée au RCS de Bordeaux sous le numéro 881 890 982, représentée par Monsieur Yann BARBERIS en sa qualité de Président,
 (Ci-après désignée « LE CÉDANT / ENR COURTAGE »)
 
 D'UNE PART,
@@ -1522,7 +1522,7 @@ export function generateBilateralNdaText({
 ENTRE LES SOUSSIGNÉS :
 
 1. ENR COURTAGE,
-SAS, société par actions simplifiée, dont le siège social est situé au 7 RUE GUTENBERG 33700 MERIGNAC, France, immatriculée au Registre du Commerce et des Sociétés sous le numéro 881 500 552, représentée par Monsieur Yann BARBERIS, en sa qualité de Président.
+SAS, société par actions simplifiée, filiale détenue à 100 % par la société holding ENR PV HOLDING (SAS au capital social de 110 000 €, RCS Périgueux n° 908 565 195), dont le siège social est situé au 7 RUE GUTENBERG 33700 MERIGNAC, France, immatriculée au Registre du Commerce et des Sociétés de Bordeaux sous le numéro 881 890 982, représentée par Monsieur Yann BARBERIS, en sa qualité de Président.
 (Ci-après désignée la "Partie Divulgatrice")
 
 ET

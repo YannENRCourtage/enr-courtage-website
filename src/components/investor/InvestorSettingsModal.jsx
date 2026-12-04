@@ -318,7 +318,7 @@ export default function InvestorSettingsModal({ isOpen, onClose, onOpenNda }) {
             <div className="text-[11px] text-slate-600 space-y-1 bg-white p-3 rounded-xl border border-slate-200/80">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
                 <span className="font-semibold text-slate-700">Responsable de Traitement :</span>
-                <span className="text-slate-500">ENR COURTAGE SAS (Bordeaux n° 881 500 552)</span>
+                <span className="text-slate-500">ENR COURTAGE SAS (Bordeaux n° 881 890 982)</span>
               </div>
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
                 <span className="font-semibold text-slate-700">Délégué à la Protection (DPO) :</span>

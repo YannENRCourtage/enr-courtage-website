@@ -1412,7 +1412,7 @@ export default function PortfolioDetailPage() {
                 : `Sources : Portefeuille BESS ${portfolioDisplayName} ${displaySitesCount} Sites (${bessModel ? `${bessModel.totalPowerMw.toFixed(1).replace('.', ',')} MW / ${bessModel.totalCapacityMwh.toFixed(2).replace('.', ',')} MWh` : ''}) • Modèle Clean Horizon Scénario Central 20 ans (2027-2046) • Dette Senior 80/20 (12 ans @ 4,30%) • TURPE 7 CRE 2025-227`}
             </p>
             <p className="text-[10px] text-slate-500 pt-1 font-medium">
-              7 Rue Gutenberg, 33700 Mérignac • RCS Bordeaux 881 500 552 • <a href="mailto:contact@enr-courtage.fr" className="text-blue-700 hover:underline">contact@enr-courtage.fr</a>
+              7 Rue Gutenberg, 33700 Mérignac • RCS Bordeaux 881 890 982 • <a href="mailto:contact@enr-courtage.fr" className="text-blue-700 hover:underline">contact@enr-courtage.fr</a>
             </p>
             <p className="text-[10px] text-slate-400">
               &copy; {new Date().getFullYear()} ENR COURTAGE — Plateforme Transactionnelle M&A Confidentielle.

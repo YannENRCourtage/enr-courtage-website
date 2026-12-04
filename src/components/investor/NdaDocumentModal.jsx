@@ -408,7 +408,7 @@ export default function NdaDocumentModal({ isOpen, onClose, investor = null }) {
                     ENR COURTAGE
                   </span>
                   <span className="text-[10px] font-mono text-slate-500 uppercase">
-                    RCS Bordeaux 881 500 552
+                    RCS Bordeaux 881 890 982
                   </span>
                 </div>
                 <h1 className="text-xl sm:text-2xl font-black text-slate-950 uppercase tracking-tight mt-1">
@@ -438,7 +438,7 @@ export default function NdaDocumentModal({ isOpen, onClose, investor = null }) {
                 <div className="p-3 bg-white rounded border border-slate-200">
                   <strong className="text-slate-900 block font-black">1. ENR COURTAGE SAS</strong>
                   <span className="text-slate-600 block text-[11px] mt-0.5">
-                    Société par actions simplifiée au capital de 1 000 €, siège social sis 7 Rue Gutenberg, 33700 Mérignac, RCS Bordeaux n° 881 500 552, représentée par <strong>Monsieur Yann BARBERIS</strong>, en qualité de Président.
+                    Société par actions simplifiée, filiale détenue à 100 % par la société holding <strong>ENR PV HOLDING</strong> (SAS au capital social de 110 000 €, RCS Périgueux n° 908 565 195), siège social sis 7 Rue Gutenberg, 33700 Mérignac, RCS Bordeaux n° 881 890 982, représentée par <strong>Monsieur Yann BARBERIS</strong>, en qualité de Président.
                   </span>
                   <span className="text-[10px] font-bold text-amber-700 mt-1 block">
                     (Ci-après désignée « La Partie Divulgatrice » ou « ENR COURTAGE »)

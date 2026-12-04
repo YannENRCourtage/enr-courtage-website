@@ -1154,7 +1154,7 @@ export default function InvestorDashboard({ defaultToAdmin = false }) {
       {/* Footer institutionnel */}
       <footer className="border-t border-slate-200 bg-white px-4 sm:px-8 py-3 text-xs text-slate-500 flex flex-wrap items-center justify-between gap-2 mt-12">
         <div>
-          <strong>ENR COURTAGE SAS</strong> • 7 Rue Gutenberg, 33700 Mérignac • RCS Bordeaux 881 500 552
+          <strong>ENR COURTAGE SAS</strong> • 7 Rue Gutenberg, 33700 Mérignac • RCS Bordeaux 881 890 982
         </div>
         <div className="text-[11px] text-slate-400">
           Plateforme M&A Sécurisée • Conforme Délibération CRE 2025-227 & TURPE 7
