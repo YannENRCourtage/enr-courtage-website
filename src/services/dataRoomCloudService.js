@@ -2,12 +2,14 @@
  * Service CLOUD de la Data Room (Firebase Firestore + Firebase Storage via /api/dataroom).
  *
  * Tous les utilisateurs, quel que soit leur poste ou leur connexion, voient les mêmes documents.
- * Seul l'administrateur (jeton signé HMAC) peut téléverser, modifier ou supprimer.
+ * Les téléversements passent 100% en same-origin par /api/dataroom (direct <= 3 Mo, chunké 2,5 Mio > 3 Mo)
+ * afin d'éliminer définitivement toute erreur CORS sur storage.googleapis.com.
  */
 
 const API_URL = '/api/dataroom';
 const TOKEN_KEY = 'enr_dataroom_admin_token';
-const DIRECT_UPLOAD_MAX_BYTES = 4 * 1024 * 1024; // 4 Mo (limite body serverless Vercel)
+const DIRECT_UPLOAD_MAX_BYTES = 3 * 1024 * 1024; // 3 Mo (1 seule requête)
+const CHUNK_SIZE_BYTES = 10 * 256 * 1024; // 2,5 Mio (multiple exact de 256 Kio requis par GCS Resumable Upload)
 
 // ----------------------------------------------------------------------------- Jeton administrateur
 export function getAdminToken() {
@@ -107,6 +109,17 @@ export function isCloudUrl(url) {
   );
 }
 
+export function getCloudFileProxyUrl(urlOrPath) {
+  if (!urlOrPath || typeof urlOrPath !== 'string') return null;
+  if (isCloudUrl(urlOrPath)) {
+    return `${API_URL}?action=file&url=${encodeURIComponent(urlOrPath)}`;
+  }
+  if (urlOrPath.startsWith('dataroom/')) {
+    return `${API_URL}?action=file&path=${encodeURIComponent(urlOrPath)}`;
+  }
+  return null;
+}
+
 export async function deleteCloudFiles(urls = []) {
   const clean = urls.filter(
     (u) => typeof u === 'string' && (isCloudUrl(u) || u.startsWith('dataroom/'))
@@ -126,7 +139,7 @@ export async function deleteCloudFiles(urls = []) {
   }
 }
 
-// ----------------------------------------------------------------------------- Upload fichiers vers Firebase Storage
+// ----------------------------------------------------------------------------- Upload fichiers vers Firebase Storage (100% same-origin, sans CORS)
 function sanitizeSegment(s = '') {
   return String(s)
     .normalize('NFD')
@@ -136,32 +149,13 @@ function sanitizeSegment(s = '') {
     .slice(0, 120) || 'document';
 }
 
-function putFileWithProgress(uploadUrl, fileOrBlob, contentType, onProgress) {
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open('PUT', uploadUrl, true);
-    xhr.setRequestHeader('Content-Type', contentType);
-    if (typeof onProgress === 'function') {
-      xhr.upload.onprogress = (e) => {
-        if (e.lengthComputable && e.total > 0) {
-          onProgress(Math.round((e.loaded / e.total) * 100));
-        }
-      };
-    }
-    xhr.onload = () => {
-      if (xhr.status >= 200 && xhr.status < 300) resolve();
-      else reject(new Error(`Upload Storage refusé (${xhr.status})`));
-    };
-    xhr.onerror = () => reject(new Error('Erreur réseau lors de l\'upload vers Firebase Storage.'));
-    xhr.send(fileOrBlob);
-  });
-}
-
 async function uploadDirectViaApi(fileOrBlob, { token, pathname, contentType, onProgress }) {
+  if (typeof onProgress === 'function') onProgress(15);
   const resp = await fetch(`${API_URL}?action=upload-direct`, {
     method: 'POST',
     headers: {
-      'Content-Type': contentType,
+      'Content-Type': 'application/octet-stream',
+      'x-dataroom-content-type': contentType,
       'x-dataroom-token': token,
       'x-dataroom-pathname': encodeURIComponent(pathname),
     },
@@ -181,8 +175,74 @@ async function uploadDirectViaApi(fileOrBlob, { token, pathname, contentType, on
   return { url: json.url, pathname: json.pathname, contentType: json.contentType || contentType };
 }
 
+async function uploadChunkedViaApi(fileOrBlob, { token, pathname, contentType, onProgress }) {
+  const totalSize = fileOrBlob.size;
+  const initResp = await fetch(`${API_URL}?action=upload-init`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token, pathname, contentType }),
+  });
+  const initJson = await initResp.json().catch(() => ({}));
+  if (initResp.status === 401) {
+    clearAdminToken();
+    const err = new Error(initJson.error || 'Jeton administrateur expiré.');
+    err.authRequired = true;
+    throw err;
+  }
+  if (!initResp.ok || !initJson.sessionToken) {
+    throw new Error(initJson.error || 'Impossible d\'initialiser le téléversement Firebase Storage.');
+  }
+
+  let offset = 0;
+  let finalResult = null;
+  while (offset < totalSize) {
+    const end = Math.min(offset + CHUNK_SIZE_BYTES, totalSize);
+    const chunk = fileOrBlob.slice(offset, end);
+    const contentRange = `bytes ${offset}-${end - 1}/${totalSize}`;
+
+    const chunkResp = await fetch(`${API_URL}?action=upload-chunk`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/octet-stream',
+        'x-dataroom-token': token,
+        'x-upload-session': initJson.sessionToken,
+        'x-content-range': contentRange,
+      },
+      body: chunk,
+    });
+    const chunkJson = await chunkResp.json().catch(() => ({}));
+    if (chunkResp.status === 401) {
+      clearAdminToken();
+      const err = new Error(chunkJson.error || 'Jeton administrateur expiré.');
+      err.authRequired = true;
+      throw err;
+    }
+    if (!chunkResp.ok) {
+      throw new Error(chunkJson.error || `Erreur transfert fragment (${chunkResp.status})`);
+    }
+
+    offset = end;
+    if (typeof onProgress === 'function') {
+      onProgress(Math.min(99, Math.round((offset / totalSize) * 100)));
+    }
+    if (chunkJson.done && chunkJson.url) {
+      finalResult = chunkJson;
+    }
+  }
+
+  if (!finalResult?.url) {
+    throw new Error('Transfert incomplet vers Firebase Storage.');
+  }
+  if (typeof onProgress === 'function') onProgress(100);
+  return {
+    url: finalResult.url,
+    pathname: finalResult.pathname || initJson.pathname,
+    contentType: finalResult.contentType || contentType,
+  };
+}
+
 /**
- * Téléverse un fichier dans Firebase Storage via l'API sécurisée /api/dataroom (admin uniquement).
+ * Téléverse un fichier dans Firebase Storage via l'API same-origin /api/dataroom (admin uniquement).
  * @returns {Promise<{ url: string, pathname: string, contentType: string }>}
  */
 export async function uploadFileToCloud(fileOrBlob, { portfolioId = 'helios', category = 'General', fileName = '', onProgress = null } = {}) {
@@ -197,44 +257,8 @@ export async function uploadFileToCloud(fileOrBlob, { portfolioId = 'helios', ca
   const contentType = fileOrBlob?.type || 'application/octet-stream';
   const size = fileOrBlob?.size || 0;
 
-  // 1. Demander une URL signée V4 (supporte les fichiers jusqu'à 500 Mo sans passer par la limite body Vercel)
-  const urlResp = await fetch(`${API_URL}?action=upload-url`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ token, pathname, contentType }),
-  });
-  const urlJson = await urlResp.json().catch(() => ({}));
-  if (urlResp.status === 401) {
-    clearAdminToken();
-    const err = new Error(urlJson.error || 'Jeton administrateur expiré.');
-    err.authRequired = true;
-    throw err;
+  if (size > 0 && size <= DIRECT_UPLOAD_MAX_BYTES) {
+    return uploadDirectViaApi(fileOrBlob, { token, pathname, contentType, onProgress });
   }
-  if (!urlResp.ok || !urlJson.uploadUrl) {
-    throw new Error(urlJson.error || 'Impossible d\'initialiser le téléversement Firebase Storage.');
-  }
-
-  try {
-    await putFileWithProgress(urlJson.uploadUrl, fileOrBlob, contentType, onProgress);
-    const finResp = await fetch(`${API_URL}?action=finalize-upload`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ token, pathname: urlJson.pathname }),
-    });
-    const finJson = await finResp.json().catch(() => ({}));
-    if (!finResp.ok || !finJson.url) {
-      throw new Error(finJson.error || 'Finalisation upload Firebase Storage impossible.');
-    }
-    return {
-      url: finJson.url,
-      pathname: finJson.pathname || urlJson.pathname,
-      contentType: finJson.contentType || contentType,
-    };
-  } catch (signedErr) {
-    // Fallback automatique via l'API serveur si CORS bloque le PUT direct sur le bucket (fichiers <= 4 Mo)
-    if (size > 0 && size <= DIRECT_UPLOAD_MAX_BYTES) {
-      return uploadDirectViaApi(fileOrBlob, { token, pathname, contentType, onProgress });
-    }
-    throw signedErr;
-  }
+  return uploadChunkedViaApi(fileOrBlob, { token, pathname, contentType, onProgress });
 }

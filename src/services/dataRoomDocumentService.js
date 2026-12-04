@@ -11,6 +11,7 @@ import { applyWatermarkToPdf } from '@/services/pdfWatermarkService';
 import { generateFicheProjetPdf } from '@/services/ficheProjetGenerator';
 import { useInvestorStore, resolvePortfolioKey } from '@/stores/useInvestorStore';
 import { getFileDownloadUrl } from '@/lib/firebase';
+import { getCloudFileProxyUrl } from '@/services/dataRoomCloudService';
 import * as XLSX from 'xlsx';
 
 /**
@@ -290,6 +291,21 @@ export async function downloadOrViewDoc(file, portfolio, action = 'download', tr
       }
     } catch (err) {
       console.warn('Erreur chargement document distant/local:', err);
+    }
+  }
+
+  // Secours same-origin via /api/dataroom?action=file si lecture directe Firebase Storage bloquée par CORS
+  if (!rawBuffer) {
+    const proxyUrl = getCloudFileProxyUrl(resolvedUrl || realDoc?.storagePath || file?.storagePath);
+    if (proxyUrl) {
+      try {
+        const proxyResp = await fetch(proxyUrl);
+        if (proxyResp.ok) {
+          rawBuffer = await proxyResp.arrayBuffer();
+        }
+      } catch (proxyErr) {
+        console.warn('Erreur chargement document via proxy Firebase:', proxyErr);
+      }
     }
   }
 

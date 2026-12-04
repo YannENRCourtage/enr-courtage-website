@@ -815,41 +815,37 @@ export default function AdminConsoleView({ initialTab = 'users', navSeq = 0, ini
       setUploadStatusText('Connexion à Firebase Storage...');
 
       try {
-        const uploadResult = await uploadDataRoomFileToFirebase(uploadRawFile, {
-          category: uploadCategory,
-          portfolioId: selectedDataRoomPortfolio,
-          customFileName: finalName,
-          onProgress: (pct) => {
-            setUploadProgress(pct);
-            setUploadStatusText(`Téléversement vers Firebase Storage : ${pct}%`);
-          },
-        });
-
-        downloadUrl = uploadResult.downloadUrl;
-        storagePath = uploadResult.storagePath;
-        fullPath = uploadResult.fullPath;
-        setUploadStatusText('Document envoyé vers Firebase Storage avec succès !');
-      } catch (fbErr) {
-        console.warn('Erreur Firebase Storage client, tentative via API serveur:', fbErr);
         if (getAdminToken()) {
-          try {
-            const apiRes = await uploadFileToCloud(uploadRawFile, {
-              portfolioId: selectedDataRoomPortfolio,
-              category: uploadCategory,
-              fileName: finalName,
-              onProgress: (pct) => {
-                setUploadProgress(pct);
-                setUploadStatusText(`Téléversement cloud sécurisé : ${pct}%`);
-              },
-            });
-            downloadUrl = apiRes.url;
-            storagePath = apiRes.pathname;
-            fullPath = apiRes.pathname;
-            setUploadStatusText('Document envoyé vers Firebase Storage avec succès !');
-          } catch (apiErr) {
-            console.warn('Erreur upload cloud API (continuation en local):', apiErr);
-          }
+          const apiRes = await uploadFileToCloud(uploadRawFile, {
+            portfolioId: selectedDataRoomPortfolio,
+            category: uploadCategory,
+            fileName: finalName,
+            onProgress: (pct) => {
+              setUploadProgress(pct);
+              setUploadStatusText(`Téléversement vers Firebase Storage : ${pct}%`);
+            },
+          });
+          downloadUrl = apiRes.url;
+          storagePath = apiRes.pathname;
+          fullPath = apiRes.pathname;
+          setUploadStatusText('Document envoyé vers Firebase Storage avec succès !');
+        } else {
+          const uploadResult = await uploadDataRoomFileToFirebase(uploadRawFile, {
+            category: uploadCategory,
+            portfolioId: selectedDataRoomPortfolio,
+            customFileName: finalName,
+            onProgress: (pct) => {
+              setUploadProgress(pct);
+              setUploadStatusText(`Téléversement vers Firebase Storage : ${pct}%`);
+            },
+          });
+          downloadUrl = uploadResult.downloadUrl;
+          storagePath = uploadResult.storagePath;
+          fullPath = uploadResult.fullPath;
+          setUploadStatusText('Document envoyé vers Firebase Storage avec succès !');
         }
+      } catch (uploadErr) {
+        console.warn('Erreur upload Firebase Storage (continuation en local):', uploadErr);
       }
 
       // Enregistrement miroir local IndexedDB
@@ -1052,29 +1048,27 @@ export default function AdminConsoleView({ initialTab = 'users', navSeq = 0, ini
       let storagePath = null;
       let fullPath = null;
       try {
-        const uploadResult = await uploadDataRoomFileToFirebase(item.file, {
-          category: item.category,
-          portfolioId: item.portfolioId === 'both' ? 'helios' : item.portfolioId,
-          customFileName: item.name,
-        });
-        downloadUrl = uploadResult?.downloadUrl || null;
-        storagePath = uploadResult?.storagePath || null;
-        fullPath = uploadResult?.fullPath || null;
-      } catch (fbErr) {
         if (getAdminToken()) {
-          try {
-            const apiRes = await uploadFileToCloud(item.file, {
-              portfolioId: item.portfolioId === 'both' ? 'helios' : item.portfolioId,
-              category: item.category,
-              fileName: item.name,
-            });
-            downloadUrl = apiRes?.url || null;
-            storagePath = apiRes?.pathname || null;
-            fullPath = apiRes?.pathname || null;
-          } catch {
-            // En cas de non-connexion cloud, le document reste accessible via IndexedDB
-          }
+          const apiRes = await uploadFileToCloud(item.file, {
+            portfolioId: item.portfolioId === 'both' ? 'helios' : item.portfolioId,
+            category: item.category,
+            fileName: item.name,
+          });
+          downloadUrl = apiRes?.url || null;
+          storagePath = apiRes?.pathname || null;
+          fullPath = apiRes?.pathname || null;
+        } else {
+          const uploadResult = await uploadDataRoomFileToFirebase(item.file, {
+            category: item.category,
+            portfolioId: item.portfolioId === 'both' ? 'helios' : item.portfolioId,
+            customFileName: item.name,
+          });
+          downloadUrl = uploadResult?.downloadUrl || null;
+          storagePath = uploadResult?.storagePath || null;
+          fullPath = uploadResult?.fullPath || null;
         }
+      } catch {
+        // En cas de non-connexion cloud, le document reste accessible via IndexedDB
       }
 
       const assignedSites = item.targetSite === 'ALL' || !item.targetSite ? [] : [Number(item.targetSite)];

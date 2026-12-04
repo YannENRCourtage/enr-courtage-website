@@ -5,21 +5,11 @@ import { getAdminDb, getAdminBucket, isFirebaseAdminConfigured } from './_lib/fi
  * Vercel Serverless Function : /api/dataroom
  *
  * Stockage CLOUD partagé de la Data Room sur Firebase (projet nelsonpv-4722c) :
- *  - Le manifeste (liste des documents, affectations, suppressions par défaut) est stocké
- *    dans Firestore : document unique `enr_dataroom/manifest` (+ sauvegardes versionnées
- *    dans la sous-collection `enr_dataroom/manifest/backups`).
+ *  - Le manifeste est stocké dans Firestore : `enr_dataroom/manifest` (+ 20 backups versionnés).
  *  - Les fichiers (PDF, XLSX...) sont stockés dans Firebase Storage (`nelsonpv-4722c.firebasestorage.app`).
- *  => 0 appel `list()` en lecture + cache mémoire court pour limiter les lectures Firestore.
- *
- * Seul l'administrateur (jeton signé HMAC obtenu avec ses identifiants) peut AJOUTER ou SUPPRIMER.
- *
- *  GET  /api/dataroom                         -> manifeste courant (lecture pour tous)
- *  POST /api/dataroom?action=auth             -> { email, password } => { token } (admin)
- *  POST /api/dataroom?action=upload-url       -> { token, pathname, contentType } => URL signée V4 PUT (admin)
- *  POST /api/dataroom?action=finalize-upload  -> { token, pathname } => { url, pathname } (admin)
- *  POST /api/dataroom?action=upload-direct    -> corps binaire + headers x-dataroom-* => { url, pathname } (admin)
- *  POST /api/dataroom?action=save             -> { token, baseVersion, data } enregistre le manifeste (admin)
- *  POST /api/dataroom?action=delete-files     -> { token, urls } supprime des fichiers Storage (admin)
+ *  - Upload 100% same-origin sans CORS (`upload-direct` <= 3 Mo, `upload-init` + `upload-chunk` > 3 Mo),
+ *    + configuration CORS automatique du bucket pour les lectures directes.
+ *  - Proxy de lecture same-origin (`GET /api/dataroom?action=file&url=...`) en secours anti-CORS.
  */
 
 const ADMIN_EMAIL = 'y.barberis@enr-courtage.fr';
@@ -36,7 +26,16 @@ const TOKEN_TTL_SECONDS = 60 * 60 * 24 * 30; // 30 jours
 const MANIFEST_BACKUPS_TO_KEEP = 20;
 const MANIFEST_CACHE_TTL_MS = 15 * 1000;
 
+const REQUIRED_CORS_ORIGINS = [
+  'https://www.enr-courtage.fr',
+  'https://enr-courtage.fr',
+  'https://enr-courtage-website.vercel.app',
+  'http://localhost:3000',
+  'http://localhost:5173',
+];
+
 let manifestCache = { data: null, exists: false, fetchedAt: 0 };
+let corsEnsured = false;
 
 function getSecret() {
   return process.env.DATAROOM_ADMIN_SECRET || process.env.FIREBASE_PRIVATE_KEY || 'enr-dataroom-fallback-secret';
@@ -57,6 +56,61 @@ function verifyToken(token) {
     return crypto.timingSafeEqual(Buffer.from(sig, 'hex'), Buffer.from(expected, 'hex'));
   } catch {
     return false;
+  }
+}
+
+function signUploadSession(payload) {
+  const encoded = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+  const sig = crypto.createHmac('sha256', getSecret()).update(`upload-session:${encoded}`).digest('hex');
+  return `${encoded}.${sig}`;
+}
+
+function verifyUploadSession(sessionToken) {
+  if (!sessionToken || typeof sessionToken !== 'string' || !sessionToken.includes('.')) return null;
+  const [encoded, sig] = sessionToken.split('.');
+  const expected = crypto.createHmac('sha256', getSecret()).update(`upload-session:${encoded}`).digest('hex');
+  try {
+    if (!crypto.timingSafeEqual(Buffer.from(sig, 'hex'), Buffer.from(expected, 'hex'))) return null;
+    const payload = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8'));
+    if (!payload?.exp || payload.exp < Date.now()) return null;
+    if (typeof payload.sessionUri !== 'string' || !payload.sessionUri.startsWith('https://storage.googleapis.com/')) {
+      return null;
+    }
+    return payload;
+  } catch {
+    return null;
+  }
+}
+
+async function ensureBucketCors(bucket) {
+  if (corsEnsured) return;
+  corsEnsured = true;
+  try {
+    const [metadata] = await bucket.getMetadata();
+    const existing = Array.isArray(metadata?.cors) ? metadata.cors : [];
+    const hasAllOrigins = existing.some(
+      (rule) =>
+        Array.isArray(rule?.origin) &&
+        (rule.origin.includes('*') || REQUIRED_CORS_ORIGINS.every((o) => rule.origin.includes(o))) &&
+        Array.isArray(rule?.method) &&
+        rule.method.includes('GET') &&
+        rule.method.includes('PUT')
+    );
+    if (hasAllOrigins) return;
+
+    const mergedCors = [
+      ...existing,
+      {
+        origin: REQUIRED_CORS_ORIGINS,
+        method: ['GET', 'HEAD', 'PUT', 'POST', 'DELETE', 'OPTIONS'],
+        responseHeader: ['Content-Type', 'Content-Length', 'Content-Range', 'ETag', 'x-goog-resumable', 'Authorization'],
+        maxAgeSeconds: 3600,
+      },
+    ];
+    await bucket.setCorsConfiguration(mergedCors);
+  } catch (err) {
+    // Non bloquant : l'upload passe désormais par le serveur (same-origin) même sans droit setCorsConfiguration
+    console.warn('Configuration CORS bucket Storage ignorée:', err?.message || err);
   }
 }
 
@@ -122,7 +176,6 @@ function sanitizeData(data = {}) {
   Object.entries(data.customDataRoom || {}).forEach(([pId, cats]) => {
     customDataRoom[pId] = stripBinary(cats);
   });
-  // Supprimer toute valeur `undefined` incompatible avec Firestore
   return JSON.parse(
     JSON.stringify({
       customDataRoom,
@@ -159,14 +212,12 @@ function extractStoragePathFromUrl(input, bucketName) {
   const trimmed = input.trim();
   if (!trimmed) return null;
 
-  // Chemin relatif direct (ex: dataroom/helios/Juridique/doc.pdf)
   if (trimmed.startsWith('dataroom/') && !trimmed.startsWith(MANIFEST_PREFIX) && !trimmed.includes('..')) {
     return trimmed;
   }
 
   try {
     const parsed = new URL(trimmed);
-    // Format standard Firebase Storage : https://firebasestorage.googleapis.com/v0/b/<bucket>/o/<encodedPath>?alt=media&token=...
     if (parsed.hostname === 'firebasestorage.googleapis.com') {
       const match = parsed.pathname.match(/\/v0\/b\/([^/]+)\/o\/(.+)$/);
       if (match && match[2]) {
@@ -176,7 +227,6 @@ function extractStoragePathFromUrl(input, bucketName) {
         }
       }
     }
-    // Format GCS direct : https://storage.googleapis.com/<bucket>/<path>
     if (parsed.hostname === 'storage.googleapis.com') {
       const prefix = `/${bucketName}/`;
       if (parsed.pathname.startsWith(prefix)) {
@@ -217,8 +267,34 @@ export default async function handler(req, res) {
   const action = String(req.query?.action || '').toLowerCase();
 
   try {
-    // ------------------------------------------------------------------ LECTURE (tous)
+    // ------------------------------------------------------------------ PROXY LECTURE FICHIER SAME-ORIGIN (anti-CORS)
+    if (req.method === 'GET' && action === 'file') {
+      const bucket = getAdminBucket();
+      await ensureBucketCors(bucket);
+      const rawRef = String(req.query?.path || req.query?.url || '');
+      const storagePath = extractStoragePathFromUrl(rawRef, bucket.name);
+      if (!storagePath) {
+        return res.status(400).json({ error: 'Chemin de fichier Data Room invalide.' });
+      }
+
+      const file = bucket.file(storagePath);
+      const [exists] = await file.exists();
+      if (!exists) {
+        return res.status(404).json({ error: 'Fichier introuvable dans Firebase Storage.' });
+      }
+
+      const [meta] = await file.getMetadata();
+      const [buffer] = await file.download();
+      res.setHeader('Content-Type', meta?.contentType || 'application/octet-stream');
+      res.setHeader('Cache-Control', 'private, max-age=300');
+      res.setHeader('Content-Length', String(buffer.length));
+      return res.status(200).send(buffer);
+    }
+
+    // ------------------------------------------------------------------ LECTURE MANIFESTE (tous)
     if (req.method === 'GET') {
+      // S'assurer une fois par instance que le bucket autorise le domaine pour les lectures directes
+      ensureBucketCors(getAdminBucket()).catch(() => {});
       const { manifest, exists } = await readCurrentManifest();
       return res.status(200).json({ success: true, exists, manifest: manifest || null });
     }
@@ -227,7 +303,7 @@ export default async function handler(req, res) {
       return res.status(405).json({ error: 'Méthode non autorisée.' });
     }
 
-    // ------------------------------------------------------------------ UPLOAD DIRECT BINAIRE (fallback <= 4 Mo, admin)
+    // ------------------------------------------------------------------ UPLOAD DIRECT BINAIRE SAME-ORIGIN (<= 3 Mo, admin)
     if (action === 'upload-direct') {
       const token = String(req.headers['x-dataroom-token'] || '');
       if (!verifyToken(token)) {
@@ -235,13 +311,14 @@ export default async function handler(req, res) {
       }
       const rawPathname = decodeURIComponent(String(req.headers['x-dataroom-pathname'] || ''));
       const finalPathname = appendRandomSuffix(validateStoragePathname(rawPathname));
-      const contentType = String(req.headers['content-type'] || 'application/octet-stream');
+      const contentType = String(req.headers['x-dataroom-content-type'] || req.headers['content-type'] || 'application/octet-stream');
       const buffer = await readRawBuffer(req);
       if (!buffer || buffer.length === 0) {
         return res.status(400).json({ error: 'Fichier vide.' });
       }
 
       const bucket = getAdminBucket();
+      await ensureBucketCors(bucket);
       const downloadToken = crypto.randomUUID();
       await bucket.file(finalPathname).save(buffer, {
         contentType,
@@ -257,6 +334,51 @@ export default async function handler(req, res) {
 
       const url = buildFirebaseDownloadUrl(bucket.name, finalPathname, downloadToken);
       return res.status(200).json({ success: true, url, pathname: finalPathname, contentType });
+    }
+
+    // ------------------------------------------------------------------ UPLOAD CHUNK SAME-ORIGIN (> 3 Mo, sans CORS, admin)
+    if (action === 'upload-chunk') {
+      const token = String(req.headers['x-dataroom-token'] || '');
+      if (!verifyToken(token)) {
+        return res.status(401).json({ error: 'Action réservée à l\'administrateur (jeton invalide ou expiré).', authRequired: true });
+      }
+      const session = verifyUploadSession(String(req.headers['x-upload-session'] || ''));
+      if (!session) {
+        return res.status(400).json({ error: 'Session d\'upload invalide ou expirée.' });
+      }
+      const contentRange = String(req.headers['x-content-range'] || '');
+      if (!/^bytes \d+-\d+\/\d+$/.test(contentRange)) {
+        return res.status(400).json({ error: 'En-tête Content-Range invalide.' });
+      }
+
+      const buffer = await readRawBuffer(req);
+      const putResp = await fetch(session.sessionUri, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': session.contentType || 'application/octet-stream',
+          'Content-Length': String(buffer.length),
+          'Content-Range': contentRange,
+        },
+        body: buffer,
+      });
+
+      if (putResp.status === 308) {
+        return res.status(200).json({ success: true, done: false });
+      }
+      if (!putResp.ok) {
+        const errText = await putResp.text().catch(() => '');
+        return res.status(502).json({ error: `Erreur transfert Firebase Storage (${putResp.status})${errText ? ` : ${errText.slice(0, 160)}` : ''}` });
+      }
+
+      const bucket = getAdminBucket();
+      const url = buildFirebaseDownloadUrl(bucket.name, session.pathname, session.downloadToken);
+      return res.status(200).json({
+        success: true,
+        done: true,
+        url,
+        pathname: session.pathname,
+        contentType: session.contentType || 'application/octet-stream',
+      });
     }
 
     const body = await readBody(req);
@@ -277,12 +399,46 @@ export default async function handler(req, res) {
       return res.status(401).json({ error: 'Action réservée à l\'administrateur (jeton invalide ou expiré).', authRequired: true });
     }
 
-    // ------------------------------------------------------------------ URL SIGNÉE D'UPLOAD FIREBASE STORAGE (admin)
+    // ------------------------------------------------------------------ INIT UPLOAD CHUNKÉ SAME-ORIGIN (admin)
+    if (action === 'upload-init') {
+      const cleanPath = validateStoragePathname(body.pathname);
+      const finalPathname = appendRandomSuffix(cleanPath);
+      const contentType = String(body.contentType || 'application/octet-stream');
+      const bucket = getAdminBucket();
+      await ensureBucketCors(bucket);
+      const downloadToken = crypto.randomUUID();
+      const [sessionUri] = await bucket.file(finalPathname).createResumableUpload({
+        metadata: {
+          contentType,
+          cacheControl: 'public, max-age=31536000',
+          metadata: {
+            firebaseStorageDownloadTokens: downloadToken,
+            uploadedBy: ADMIN_EMAIL,
+          },
+        },
+      });
+      const sessionToken = signUploadSession({
+        sessionUri,
+        pathname: finalPathname,
+        downloadToken,
+        contentType,
+        exp: Date.now() + 60 * 60 * 1000, // 1 heure
+      });
+      return res.status(200).json({
+        success: true,
+        sessionToken,
+        pathname: finalPathname,
+        contentType,
+      });
+    }
+
+    // ------------------------------------------------------------------ URL SIGNÉE D'UPLOAD FIREBASE STORAGE (admin, compatibilité)
     if (action === 'upload-url') {
       const cleanPath = validateStoragePathname(body.pathname);
       const finalPathname = appendRandomSuffix(cleanPath);
       const contentType = String(body.contentType || 'application/octet-stream');
       const bucket = getAdminBucket();
+      await ensureBucketCors(bucket);
       const [uploadUrl] = await bucket.file(finalPathname).getSignedUrl({
         version: 'v4',
         action: 'write',
@@ -297,7 +453,7 @@ export default async function handler(req, res) {
       });
     }
 
-    // ------------------------------------------------------------------ FINALISATION UPLOAD (génération token de téléchargement Firebase)
+    // ------------------------------------------------------------------ FINALISATION UPLOAD (compatibilité)
     if (action === 'finalize-upload') {
       const cleanPath = validateStoragePathname(body.pathname);
       const bucket = getAdminBucket();
@@ -354,7 +510,6 @@ export default async function handler(req, res) {
       ]);
       manifestCache = { data: nextManifest, exists: true, fetchedAt: Date.now() };
 
-      // Nettoyage des anciennes sauvegardes
       await pruneOldManifestBackups(docRef);
 
       return res.status(200).json({ success: true, manifest: nextManifest });
