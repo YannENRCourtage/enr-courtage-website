@@ -1,22 +1,25 @@
 import crypto from 'crypto';
-import { put, list, del } from '@vercel/blob';
-import { handleUpload } from '@vercel/blob/client';
+import { getAdminDb, getAdminBucket, isFirebaseAdminConfigured } from './_lib/firebaseAdmin.js';
 
 /**
  * Vercel Serverless Function : /api/dataroom
  *
- * Stockage CLOUD partagé de la Data Room (Vercel Blob) :
- *  - Les fichiers (PDF, XLSX...) sont stockés dans le store Vercel Blob « enr-dataroom ».
- *  - La liste des documents (manifeste) est stockée dans ce même store sous forme de JSON versionné.
- *  => Tous les utilisateurs, quel que soit leur poste ou leur connexion, voient les mêmes documents.
+ * Stockage CLOUD partagé de la Data Room sur Firebase (projet nelsonpv-4722c) :
+ *  - Le manifeste (liste des documents, affectations, suppressions par défaut) est stocké
+ *    dans Firestore : document unique `enr_dataroom/manifest` (+ sauvegardes versionnées
+ *    dans la sous-collection `enr_dataroom/manifest/backups`).
+ *  - Les fichiers (PDF, XLSX...) sont stockés dans Firebase Storage (`nelsonpv-4722c.firebasestorage.app`).
+ *  => 0 appel `list()` en lecture + cache mémoire court pour limiter les lectures Firestore.
  *
  * Seul l'administrateur (jeton signé HMAC obtenu avec ses identifiants) peut AJOUTER ou SUPPRIMER.
  *
- *  GET  /api/dataroom                      -> manifeste courant (lecture pour tous)
- *  POST /api/dataroom?action=auth          -> { email, password } => { token } (admin uniquement)
- *  POST /api/dataroom?action=upload        -> protocole d'upload client @vercel/blob (admin uniquement)
- *  POST /api/dataroom?action=save          -> { token, baseVersion, data } enregistre le manifeste (admin)
- *  POST /api/dataroom?action=delete-files  -> { token, urls } supprime des fichiers (admin)
+ *  GET  /api/dataroom                         -> manifeste courant (lecture pour tous)
+ *  POST /api/dataroom?action=auth             -> { email, password } => { token } (admin)
+ *  POST /api/dataroom?action=upload-url       -> { token, pathname, contentType } => URL signée V4 PUT (admin)
+ *  POST /api/dataroom?action=finalize-upload  -> { token, pathname } => { url, pathname } (admin)
+ *  POST /api/dataroom?action=upload-direct    -> corps binaire + headers x-dataroom-* => { url, pathname } (admin)
+ *  POST /api/dataroom?action=save             -> { token, baseVersion, data } enregistre le manifeste (admin)
+ *  POST /api/dataroom?action=delete-files     -> { token, urls } supprime des fichiers Storage (admin)
  */
 
 const ADMIN_EMAIL = 'y.barberis@enr-courtage.fr';
@@ -26,35 +29,17 @@ const ADMIN_PASSWORDS = [
   'Invest@enr!1', 'invest@enr!1',
   'Enr2026!admin', 'admin2026', 'HELIOS2026',
 ];
+const MANIFEST_COLLECTION = 'enr_dataroom';
+const MANIFEST_DOC_ID = 'manifest';
 const MANIFEST_PREFIX = 'dataroom/_manifest/';
-const MANIFEST_LATEST_PATH = `${MANIFEST_PREFIX}latest.json`;
 const TOKEN_TTL_SECONDS = 60 * 60 * 24 * 30; // 30 jours
-const MANIFEST_BACKUPS_TO_KEEP = 20; // historique conservé (sécurité anti-perte)
+const MANIFEST_BACKUPS_TO_KEEP = 20;
 const MANIFEST_CACHE_TTL_MS = 15 * 1000;
 
-let manifestCache = { data: null, fetchedAt: 0 };
-
-function getPublicBlobBaseUrl() {
-  const token = process.env.BLOB_READ_WRITE_TOKEN || '';
-  const parts = token.split('_');
-  // Format: vercel_blob_rw_<storeId>_<secret>
-  if (parts.length >= 4 && parts[3]) {
-    return `https://${parts[3].toLowerCase()}.public.blob.vercel-storage.com`;
-  }
-  return null;
-}
-
-async function formatBlobReadError(resp) {
-  let detail = '';
-  try { detail = (await resp.text()).trim(); } catch { /* ignore */ }
-  if (resp.status === 403 && /blocked|suspend/i.test(detail)) {
-    return 'Stockage cloud Vercel Blob suspendu (quota mensuel dépassé ou facturation inactive sur le store enr-dataroom). Réactivez-le dans Vercel > Storage.';
-  }
-  return `Lecture manifeste impossible (${resp.status})`;
-}
+let manifestCache = { data: null, exists: false, fetchedAt: 0 };
 
 function getSecret() {
-  return process.env.DATAROOM_ADMIN_SECRET || process.env.BLOB_READ_WRITE_TOKEN || 'enr-dataroom-fallback-secret';
+  return process.env.DATAROOM_ADMIN_SECRET || process.env.FIREBASE_PRIVATE_KEY || 'enr-dataroom-fallback-secret';
 }
 
 function signToken(expiresAt) {
@@ -75,10 +60,24 @@ function verifyToken(token) {
   }
 }
 
+async function readRawBuffer(req) {
+  if (Buffer.isBuffer(req.body)) return req.body;
+  if (req.body instanceof Uint8Array) return Buffer.from(req.body);
+  if (typeof req.body === 'string') return Buffer.from(req.body, 'binary');
+  const chunks = [];
+  for await (const chunk of req) {
+    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+  }
+  return Buffer.concat(chunks);
+}
+
 async function readBody(req) {
   if (req.body !== undefined && req.body !== null) {
     if (typeof req.body === 'string') {
       try { return JSON.parse(req.body); } catch { return {}; }
+    }
+    if (Buffer.isBuffer(req.body)) {
+      try { return JSON.parse(req.body.toString('utf8')); } catch { return {}; }
     }
     return req.body;
   }
@@ -88,53 +87,24 @@ async function readBody(req) {
   try { return raw ? JSON.parse(raw) : {}; } catch { return {}; }
 }
 
-/** Liste toutes les versions du manifeste, de la plus récente à la plus ancienne */
-async function listManifestVersions() {
-  const blobs = [];
-  let cursor;
-  do {
-    const page = await list({ prefix: MANIFEST_PREFIX, cursor, limit: 1000 });
-    blobs.push(...page.blobs);
-    cursor = page.hasMore ? page.cursor : undefined;
-  } while (cursor);
-
-  return blobs
-    .filter((b) => b.pathname !== MANIFEST_LATEST_PATH)
-    .map((b) => {
-      const m = b.pathname.match(/v(\d+)-/);
-      return { ...b, version: m ? Number(m[1]) : 0 };
-    })
-    .sort((a, b) => b.version - a.version || new Date(b.uploadedAt) - new Date(a.uploadedAt));
+function getManifestDocRef() {
+  return getAdminDb().collection(MANIFEST_COLLECTION).doc(MANIFEST_DOC_ID);
 }
 
-async function readCurrentManifest({ bypassCache = false, includeVersions = false } = {}) {
-  // Lecture directe de latest.json sans appeler blob.list() (0 opération avancée Vercel Blob)
-  if (!includeVersions) {
-    if (!bypassCache && manifestCache.data && Date.now() - manifestCache.fetchedAt < MANIFEST_CACHE_TTL_MS) {
-      return { manifest: manifestCache.data, versions: [] };
-    }
-    const baseUrl = getPublicBlobBaseUrl();
-    if (baseUrl) {
-      const directResp = await fetch(`${baseUrl}/${MANIFEST_LATEST_PATH}`, { cache: 'no-store' });
-      if (directResp.ok) {
-        const manifest = await directResp.json();
-        manifestCache = { data: manifest, fetchedAt: Date.now() };
-        return { manifest, versions: [] };
-      }
-      if (directResp.status !== 404) {
-        throw new Error(await formatBlobReadError(directResp));
-      }
-    }
+async function readCurrentManifest({ bypassCache = false } = {}) {
+  if (!bypassCache && manifestCache.fetchedAt > 0 && Date.now() - manifestCache.fetchedAt < MANIFEST_CACHE_TTL_MS) {
+    return { manifest: manifestCache.data, exists: manifestCache.exists };
   }
 
-  const versions = await listManifestVersions();
-  if (versions.length === 0) return { manifest: null, versions };
-  // URL unique par version => jamais de cache obsolète
-  const resp = await fetch(`${versions[0].url}?v=${versions[0].version}`, { cache: 'no-store' });
-  if (!resp.ok) throw new Error(await formatBlobReadError(resp));
-  const manifest = await resp.json();
-  manifestCache = { data: manifest, fetchedAt: Date.now() };
-  return { manifest, versions };
+  const snap = await getManifestDocRef().get();
+  if (!snap.exists) {
+    manifestCache = { data: null, exists: false, fetchedAt: Date.now() };
+    return { manifest: null, exists: false };
+  }
+
+  const manifest = snap.data() || null;
+  manifestCache = { data: manifest, exists: Boolean(manifest), fetchedAt: Date.now() };
+  return { manifest, exists: Boolean(manifest) };
 }
 
 function sanitizeData(data = {}) {
@@ -142,8 +112,7 @@ function sanitizeData(data = {}) {
     const out = {};
     Object.entries(cats || {}).forEach(([cat, files]) => {
       out[cat] = (Array.isArray(files) ? files : []).map((f) => {
-        // eslint-disable-next-line no-unused-vars
-        const { fileData, rawFile, site, ...rest } = f || {};
+        const { fileData: _fileData, rawFile: _rawFile, site: _site, ...rest } = f || {};
         return rest;
       });
     });
@@ -153,19 +122,96 @@ function sanitizeData(data = {}) {
   Object.entries(data.customDataRoom || {}).forEach(([pId, cats]) => {
     customDataRoom[pId] = stripBinary(cats);
   });
-  return {
-    customDataRoom,
-    deletedDefaultDocs: data.deletedDefaultDocs || {},
-    documentSiteAssignments: data.documentSiteAssignments || {},
-  };
+  // Supprimer toute valeur `undefined` incompatible avec Firestore
+  return JSON.parse(
+    JSON.stringify({
+      customDataRoom,
+      deletedDefaultDocs: data.deletedDefaultDocs || {},
+      documentSiteAssignments: data.documentSiteAssignments || {},
+    })
+  );
+}
+
+function validateStoragePathname(pathname) {
+  const clean = String(pathname || '').replace(/^\/+/, '');
+  if (!clean.startsWith('dataroom/') || clean.startsWith(MANIFEST_PREFIX) || clean.includes('..')) {
+    throw new Error('Chemin de stockage invalide.');
+  }
+  return clean;
+}
+
+function appendRandomSuffix(pathname) {
+  const suffix = crypto.randomBytes(6).toString('hex');
+  const lastSlash = pathname.lastIndexOf('/');
+  const lastDot = pathname.lastIndexOf('.');
+  if (lastDot > lastSlash) {
+    return `${pathname.slice(0, lastDot)}-${suffix}${pathname.slice(lastDot)}`;
+  }
+  return `${pathname}-${suffix}`;
+}
+
+function buildFirebaseDownloadUrl(bucketName, pathname, downloadToken) {
+  return `https://firebasestorage.googleapis.com/v0/b/${bucketName}/o/${encodeURIComponent(pathname)}?alt=media&token=${encodeURIComponent(downloadToken)}`;
+}
+
+function extractStoragePathFromUrl(input, bucketName) {
+  if (typeof input !== 'string') return null;
+  const trimmed = input.trim();
+  if (!trimmed) return null;
+
+  // Chemin relatif direct (ex: dataroom/helios/Juridique/doc.pdf)
+  if (trimmed.startsWith('dataroom/') && !trimmed.startsWith(MANIFEST_PREFIX) && !trimmed.includes('..')) {
+    return trimmed;
+  }
+
+  try {
+    const parsed = new URL(trimmed);
+    // Format standard Firebase Storage : https://firebasestorage.googleapis.com/v0/b/<bucket>/o/<encodedPath>?alt=media&token=...
+    if (parsed.hostname === 'firebasestorage.googleapis.com') {
+      const match = parsed.pathname.match(/\/v0\/b\/([^/]+)\/o\/(.+)$/);
+      if (match && match[2]) {
+        const decoded = decodeURIComponent(match[2]);
+        if (decoded.startsWith('dataroom/') && !decoded.startsWith(MANIFEST_PREFIX) && !decoded.includes('..')) {
+          return decoded;
+        }
+      }
+    }
+    // Format GCS direct : https://storage.googleapis.com/<bucket>/<path>
+    if (parsed.hostname === 'storage.googleapis.com') {
+      const prefix = `/${bucketName}/`;
+      if (parsed.pathname.startsWith(prefix)) {
+        const decoded = decodeURIComponent(parsed.pathname.slice(prefix.length));
+        if (decoded.startsWith('dataroom/') && !decoded.startsWith(MANIFEST_PREFIX) && !decoded.includes('..')) {
+          return decoded;
+        }
+      }
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+async function pruneOldManifestBackups(docRef) {
+  try {
+    const snap = await docRef.collection('backups').orderBy('version', 'desc').offset(MANIFEST_BACKUPS_TO_KEEP).get();
+    if (snap.empty) return;
+    const batch = getAdminDb().batch();
+    snap.docs.forEach((d) => batch.delete(d.ref));
+    await batch.commit();
+  } catch (e) {
+    console.warn('Nettoyage backups manifeste Firestore:', e?.message || e);
+  }
 }
 
 export default async function handler(req, res) {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Cache-Control', 'no-store, max-age=0');
 
-  if (!process.env.BLOB_READ_WRITE_TOKEN) {
-    return res.status(500).json({ error: 'Stockage cloud Data Room non configuré (BLOB_READ_WRITE_TOKEN manquant).' });
+  if (!isFirebaseAdminConfigured()) {
+    return res.status(500).json({
+      error: 'Stockage cloud Data Room Firebase non configuré (FIREBASE_CLIENT_EMAIL / FIREBASE_PRIVATE_KEY manquants).',
+    });
   }
 
   const action = String(req.query?.action || '').toLowerCase();
@@ -173,12 +219,44 @@ export default async function handler(req, res) {
   try {
     // ------------------------------------------------------------------ LECTURE (tous)
     if (req.method === 'GET') {
-      const { manifest } = await readCurrentManifest();
-      return res.status(200).json({ success: true, exists: !!manifest, manifest: manifest || null });
+      const { manifest, exists } = await readCurrentManifest();
+      return res.status(200).json({ success: true, exists, manifest: manifest || null });
     }
 
     if (req.method !== 'POST') {
       return res.status(405).json({ error: 'Méthode non autorisée.' });
+    }
+
+    // ------------------------------------------------------------------ UPLOAD DIRECT BINAIRE (fallback <= 4 Mo, admin)
+    if (action === 'upload-direct') {
+      const token = String(req.headers['x-dataroom-token'] || '');
+      if (!verifyToken(token)) {
+        return res.status(401).json({ error: 'Action réservée à l\'administrateur (jeton invalide ou expiré).', authRequired: true });
+      }
+      const rawPathname = decodeURIComponent(String(req.headers['x-dataroom-pathname'] || ''));
+      const finalPathname = appendRandomSuffix(validateStoragePathname(rawPathname));
+      const contentType = String(req.headers['content-type'] || 'application/octet-stream');
+      const buffer = await readRawBuffer(req);
+      if (!buffer || buffer.length === 0) {
+        return res.status(400).json({ error: 'Fichier vide.' });
+      }
+
+      const bucket = getAdminBucket();
+      const downloadToken = crypto.randomUUID();
+      await bucket.file(finalPathname).save(buffer, {
+        contentType,
+        resumable: false,
+        metadata: {
+          cacheControl: 'public, max-age=31536000',
+          metadata: {
+            firebaseStorageDownloadTokens: downloadToken,
+            uploadedBy: ADMIN_EMAIL,
+          },
+        },
+      });
+
+      const url = buildFirebaseDownloadUrl(bucket.name, finalPathname, downloadToken);
+      return res.status(200).json({ success: true, url, pathname: finalPathname, contentType });
     }
 
     const body = await readBody(req);
@@ -194,41 +272,61 @@ export default async function handler(req, res) {
       return res.status(200).json({ success: true, token: signToken(expiresAt), expiresAt });
     }
 
-    // ------------------------------------------------------------------ UPLOAD CLIENT (admin)
-    if (action === 'upload') {
-      const jsonResponse = await handleUpload({
-        body,
-        request: req,
-        onBeforeGenerateToken: async (pathname, clientPayload) => {
-          let payload = {};
-          try { payload = JSON.parse(clientPayload || '{}'); } catch { payload = {}; }
-          if (!verifyToken(payload.token)) {
-            throw new Error('Action réservée à l\'administrateur.');
-          }
-          if (!pathname.startsWith('dataroom/') || pathname.startsWith(MANIFEST_PREFIX)) {
-            throw new Error('Chemin de stockage invalide.');
-          }
-          return {
-            addRandomSuffix: true,
-            maximumSizeInBytes: 500 * 1024 * 1024,
-            tokenPayload: JSON.stringify({ pathname }),
-          };
-        },
-        onUploadCompleted: async () => {
-          // Le manifeste est enregistré explicitement par l'administrateur (action=save)
-        },
-      });
-      return res.status(200).json(jsonResponse);
-    }
-
     // Toutes les actions suivantes nécessitent le jeton administrateur
     if (!verifyToken(body.token)) {
       return res.status(401).json({ error: 'Action réservée à l\'administrateur (jeton invalide ou expiré).', authRequired: true });
     }
 
+    // ------------------------------------------------------------------ URL SIGNÉE D'UPLOAD FIREBASE STORAGE (admin)
+    if (action === 'upload-url') {
+      const cleanPath = validateStoragePathname(body.pathname);
+      const finalPathname = appendRandomSuffix(cleanPath);
+      const contentType = String(body.contentType || 'application/octet-stream');
+      const bucket = getAdminBucket();
+      const [uploadUrl] = await bucket.file(finalPathname).getSignedUrl({
+        version: 'v4',
+        action: 'write',
+        expires: Date.now() + 15 * 60 * 1000,
+        contentType,
+      });
+      return res.status(200).json({
+        success: true,
+        uploadUrl,
+        pathname: finalPathname,
+        contentType,
+      });
+    }
+
+    // ------------------------------------------------------------------ FINALISATION UPLOAD (génération token de téléchargement Firebase)
+    if (action === 'finalize-upload') {
+      const cleanPath = validateStoragePathname(body.pathname);
+      const bucket = getAdminBucket();
+      const file = bucket.file(cleanPath);
+      const [meta] = await file.getMetadata();
+      let downloadToken = meta?.metadata?.firebaseStorageDownloadTokens;
+      if (!downloadToken) {
+        downloadToken = crypto.randomUUID();
+        await file.setMetadata({
+          cacheControl: 'public, max-age=31536000',
+          metadata: {
+            ...(meta?.metadata || {}),
+            firebaseStorageDownloadTokens: downloadToken,
+            uploadedBy: ADMIN_EMAIL,
+          },
+        });
+      }
+      const url = buildFirebaseDownloadUrl(bucket.name, cleanPath, String(downloadToken).split(',')[0]);
+      return res.status(200).json({
+        success: true,
+        url,
+        pathname: cleanPath,
+        contentType: meta?.contentType || 'application/octet-stream',
+      });
+    }
+
     // ------------------------------------------------------------------ ENREGISTREMENT MANIFESTE (admin)
     if (action === 'save') {
-      const { manifest, versions } = await readCurrentManifest({ bypassCache: true, includeVersions: true });
+      const { manifest } = await readCurrentManifest({ bypassCache: true });
       const currentVersion = manifest?.version || 0;
       const baseVersion = Number(body.baseVersion || 0);
 
@@ -248,45 +346,46 @@ export default async function handler(req, res) {
         ...sanitizeData(body.data || {}),
       };
 
-      const serialized = JSON.stringify(nextManifest);
+      const docRef = getManifestDocRef();
       const padded = String(nextVersion).padStart(8, '0');
       await Promise.all([
-        put(`${MANIFEST_PREFIX}v${padded}-${Date.now()}.json`, serialized, {
-          access: 'public',
-          contentType: 'application/json',
-          addRandomSuffix: true,
-          cacheControlMaxAge: 60,
-        }),
-        put(MANIFEST_LATEST_PATH, serialized, {
-          access: 'public',
-          contentType: 'application/json',
-          addRandomSuffix: false,
-          allowOverwrite: true,
-          cacheControlMaxAge: 0,
-        }),
+        docRef.set(nextManifest),
+        docRef.collection('backups').doc(`v${padded}`).set(nextManifest),
       ]);
-      manifestCache = { data: nextManifest, fetchedAt: Date.now() };
+      manifestCache = { data: nextManifest, exists: true, fetchedAt: Date.now() };
 
-      // Nettoyage des anciennes versions (on conserve un historique de sécurité)
-      const stale = versions.slice(MANIFEST_BACKUPS_TO_KEEP - 1).map((b) => b.url);
-      if (stale.length > 0) {
-        try { await del(stale); } catch (e) { console.warn('Nettoyage versions manifeste:', e); }
-      }
+      // Nettoyage des anciennes sauvegardes
+      await pruneOldManifestBackups(docRef);
 
       return res.status(200).json({ success: true, manifest: nextManifest });
     }
 
     // ------------------------------------------------------------------ SUPPRESSION FICHIERS (admin)
     if (action === 'delete-files') {
-      const urls = (Array.isArray(body.urls) ? body.urls : [])
-        .filter((u) => typeof u === 'string' && u.includes('.blob.vercel-storage.com/') && !u.includes(MANIFEST_PREFIX));
-      if (urls.length > 0) await del(urls);
-      return res.status(200).json({ success: true, deleted: urls.length });
+      const bucket = getAdminBucket();
+      const rawUrls = Array.isArray(body.urls) ? body.urls : [];
+      const paths = Array.from(
+        new Set(rawUrls.map((u) => extractStoragePathFromUrl(u, bucket.name)).filter(Boolean))
+      );
+
+      let deleted = 0;
+      await Promise.all(
+        paths.map(async (p) => {
+          try {
+            await bucket.file(p).delete({ ignoreNotFound: true });
+            deleted += 1;
+          } catch (err) {
+            console.warn(`Suppression Firebase Storage impossible (${p}):`, err?.message || err);
+          }
+        })
+      );
+
+      return res.status(200).json({ success: true, deleted });
     }
 
     return res.status(400).json({ error: 'Action inconnue.' });
   } catch (error) {
-    console.error('Erreur API Data Room:', error);
+    console.error('Erreur API Data Room (Firebase):', error);
     return res.status(500).json({ error: error?.message || 'Erreur interne Data Room.' });
   }
 }

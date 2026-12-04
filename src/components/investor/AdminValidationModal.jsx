@@ -54,7 +54,7 @@ import { useInvestorStore, generateRandomPassword } from '@/stores/useInvestorSt
 import { investorService } from '@/services/investorService';
 import { storeDocumentBinary, deleteDocumentBinary } from '@/services/fileStorageService';
 import { findMatchingServerDocument } from '@/services/dataRoomResolverService';
-import { uploadFileToCloud, deleteCloudFiles, ensureAdminToken } from '@/services/dataRoomCloudService';
+import { uploadFileToCloud, deleteCloudFiles, ensureAdminToken, isCloudUrl } from '@/services/dataRoomCloudService';
 import ExclusiveMandateModal from './ExclusiveMandateModal';
 import NdaDocumentModal from './NdaDocumentModal';
 import ErrorBoundary from './ErrorBoundary';
@@ -754,7 +754,7 @@ Nous restons à votre entière disposition pour tout échange complémentaire.`;
   const handleDeleteCustomDoc = async (portfolioId, categoryName, docId, fileName, fileUrl = '') => {
     if (window.confirm(`Confirmez-vous la suppression du document « ${fileName} » ?`)) {
       deleteDocumentFromDataRoom(portfolioId, categoryName, docId);
-      if (fileUrl && fileUrl.includes('.blob.vercel-storage.com/')) {
+      if (fileUrl && (isCloudUrl(fileUrl) || fileUrl.startsWith('dataroom/'))) {
         try {
           await deleteCloudFiles([fileUrl]);
         } catch (cloudDelErr) {
