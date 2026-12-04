@@ -27,8 +27,31 @@ const ADMIN_PASSWORDS = [
   'Enr2026!admin', 'admin2026', 'HELIOS2026',
 ];
 const MANIFEST_PREFIX = 'dataroom/_manifest/';
+const MANIFEST_LATEST_PATH = `${MANIFEST_PREFIX}latest.json`;
 const TOKEN_TTL_SECONDS = 60 * 60 * 24 * 30; // 30 jours
 const MANIFEST_BACKUPS_TO_KEEP = 20; // historique conservé (sécurité anti-perte)
+const MANIFEST_CACHE_TTL_MS = 15 * 1000;
+
+let manifestCache = { data: null, fetchedAt: 0 };
+
+function getPublicBlobBaseUrl() {
+  const token = process.env.BLOB_READ_WRITE_TOKEN || '';
+  const parts = token.split('_');
+  // Format: vercel_blob_rw_<storeId>_<secret>
+  if (parts.length >= 4 && parts[3]) {
+    return `https://${parts[3].toLowerCase()}.public.blob.vercel-storage.com`;
+  }
+  return null;
+}
+
+async function formatBlobReadError(resp) {
+  let detail = '';
+  try { detail = (await resp.text()).trim(); } catch { /* ignore */ }
+  if (resp.status === 403 && /blocked|suspend/i.test(detail)) {
+    return 'Stockage cloud Vercel Blob suspendu (quota mensuel dépassé ou facturation inactive sur le store enr-dataroom). Réactivez-le dans Vercel > Storage.';
+  }
+  return `Lecture manifeste impossible (${resp.status})`;
+}
 
 function getSecret() {
   return process.env.DATAROOM_ADMIN_SECRET || process.env.BLOB_READ_WRITE_TOKEN || 'enr-dataroom-fallback-secret';
@@ -76,6 +99,7 @@ async function listManifestVersions() {
   } while (cursor);
 
   return blobs
+    .filter((b) => b.pathname !== MANIFEST_LATEST_PATH)
     .map((b) => {
       const m = b.pathname.match(/v(\d+)-/);
       return { ...b, version: m ? Number(m[1]) : 0 };
@@ -83,13 +107,33 @@ async function listManifestVersions() {
     .sort((a, b) => b.version - a.version || new Date(b.uploadedAt) - new Date(a.uploadedAt));
 }
 
-async function readCurrentManifest() {
+async function readCurrentManifest({ bypassCache = false, includeVersions = false } = {}) {
+  // Lecture directe de latest.json sans appeler blob.list() (0 opération avancée Vercel Blob)
+  if (!includeVersions) {
+    if (!bypassCache && manifestCache.data && Date.now() - manifestCache.fetchedAt < MANIFEST_CACHE_TTL_MS) {
+      return { manifest: manifestCache.data, versions: [] };
+    }
+    const baseUrl = getPublicBlobBaseUrl();
+    if (baseUrl) {
+      const directResp = await fetch(`${baseUrl}/${MANIFEST_LATEST_PATH}`, { cache: 'no-store' });
+      if (directResp.ok) {
+        const manifest = await directResp.json();
+        manifestCache = { data: manifest, fetchedAt: Date.now() };
+        return { manifest, versions: [] };
+      }
+      if (directResp.status !== 404) {
+        throw new Error(await formatBlobReadError(directResp));
+      }
+    }
+  }
+
   const versions = await listManifestVersions();
   if (versions.length === 0) return { manifest: null, versions };
   // URL unique par version => jamais de cache obsolète
   const resp = await fetch(`${versions[0].url}?v=${versions[0].version}`, { cache: 'no-store' });
-  if (!resp.ok) throw new Error(`Lecture manifeste impossible (${resp.status})`);
+  if (!resp.ok) throw new Error(await formatBlobReadError(resp));
   const manifest = await resp.json();
+  manifestCache = { data: manifest, fetchedAt: Date.now() };
   return { manifest, versions };
 }
 
@@ -184,7 +228,7 @@ export default async function handler(req, res) {
 
     // ------------------------------------------------------------------ ENREGISTREMENT MANIFESTE (admin)
     if (action === 'save') {
-      const { manifest, versions } = await readCurrentManifest();
+      const { manifest, versions } = await readCurrentManifest({ bypassCache: true, includeVersions: true });
       const currentVersion = manifest?.version || 0;
       const baseVersion = Number(body.baseVersion || 0);
 
@@ -204,13 +248,24 @@ export default async function handler(req, res) {
         ...sanitizeData(body.data || {}),
       };
 
+      const serialized = JSON.stringify(nextManifest);
       const padded = String(nextVersion).padStart(8, '0');
-      await put(`${MANIFEST_PREFIX}v${padded}-${Date.now()}.json`, JSON.stringify(nextManifest), {
-        access: 'public',
-        contentType: 'application/json',
-        addRandomSuffix: true,
-        cacheControlMaxAge: 60,
-      });
+      await Promise.all([
+        put(`${MANIFEST_PREFIX}v${padded}-${Date.now()}.json`, serialized, {
+          access: 'public',
+          contentType: 'application/json',
+          addRandomSuffix: true,
+          cacheControlMaxAge: 60,
+        }),
+        put(MANIFEST_LATEST_PATH, serialized, {
+          access: 'public',
+          contentType: 'application/json',
+          addRandomSuffix: false,
+          allowOverwrite: true,
+          cacheControlMaxAge: 0,
+        }),
+      ]);
+      manifestCache = { data: nextManifest, fetchedAt: Date.now() };
 
       // Nettoyage des anciennes versions (on conserve un historique de sécurité)
       const stale = versions.slice(MANIFEST_BACKUPS_TO_KEEP - 1).map((b) => b.url);

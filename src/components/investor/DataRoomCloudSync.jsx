@@ -84,27 +84,27 @@ export default function DataRoomCloudSync() {
     triggerCredentialsSync();
   }, [email, loadDataRoomFromCloud, triggerCredentialsSync]);
 
-  // Polling automatique toutes les 30 s côté administrateur pour capter toute nouvelle demande d'accès en temps réel
+  // Polling automatique toutes les 5 min côté administrateur (préserve le quota Vercel Blob)
   useEffect(() => {
     if (!isAdmin) return undefined;
     const intervalId = setInterval(() => {
       if (document.visibilityState === 'hidden') return;
       triggerCredentialsSync();
-    }, 30000);
+    }, 300000);
     return () => clearInterval(intervalId);
   }, [isAdmin, triggerCredentialsSync]);
 
-  // Rafraîchissement au retour sur l'onglet (immédiat/5s pour les demandes admin, 30s pour la Data Room)
+  // Rafraîchissement au retour sur l'onglet (throttlé pour préserver le quota Vercel Blob)
   useEffect(() => {
     if (!email) return undefined;
     const onFocus = () => {
       if (document.visibilityState === 'hidden') return;
       const now = Date.now();
-      if (now - lastLoadRef.current >= 30000) {
+      if (now - lastLoadRef.current >= 300000) {
         lastLoadRef.current = now;
         loadDataRoomFromCloud?.();
       }
-      const credsThrottle = isAdmin ? 5000 : 30000;
+      const credsThrottle = isAdmin ? 60000 : 300000;
       if (now - lastCredsSyncRef.current >= credsThrottle) {
         triggerCredentialsSync();
       }

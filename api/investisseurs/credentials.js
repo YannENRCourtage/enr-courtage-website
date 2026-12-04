@@ -18,8 +18,29 @@ import { put, list, del } from '@vercel/blob';
  */
 
 const CREDENTIALS_PREFIX = 'auth/_credentials/';
+const CREDENTIALS_LATEST_PATH = `${CREDENTIALS_PREFIX}latest.json`;
 const BACKUPS_TO_KEEP = 15;
 const FORMSPREE_ENDPOINT = 'https://formspree.io/f/mrblwazb';
+const CREDENTIALS_CACHE_TTL_MS = 10 * 1000;
+
+let credentialsCache = { data: null, fetchedAt: 0 };
+
+function getPublicBlobBaseUrl() {
+  const token = process.env.BLOB_READ_WRITE_TOKEN || '';
+  const parts = token.split('_');
+  if (parts.length >= 4 && parts[3]) {
+    return `https://${parts[3].toLowerCase()}.public.blob.vercel-storage.com`;
+  }
+  return null;
+}
+
+const EMPTY_CREDENTIALS = () => ({
+  passwords: {},
+  pendingRequests: [],
+  approvedInvestors: {},
+  rejectedEmails: [],
+  history: [],
+});
 
 async function readBody(req) {
   if (req.body !== undefined && req.body !== null) {
@@ -44,6 +65,7 @@ async function listCredentialVersions() {
   } while (cursor);
 
   return blobs
+    .filter((b) => b.pathname !== CREDENTIALS_LATEST_PATH)
     .map((b) => {
       const m = b.pathname.match(/v(\d+)-/);
       return { ...b, version: m ? Number(m[1]) : 0 };
@@ -51,34 +73,36 @@ async function listCredentialVersions() {
     .sort((a, b) => b.version - a.version || new Date(b.uploadedAt) - new Date(a.uploadedAt));
 }
 
-async function readCurrentCredentials() {
+async function readCurrentCredentials({ bypassCache = false, includeVersions = false } = {}) {
+  // Lecture directe de latest.json sans appeler blob.list() (0 opération avancée Vercel Blob)
+  if (!includeVersions) {
+    if (!bypassCache && credentialsCache.data && Date.now() - credentialsCache.fetchedAt < CREDENTIALS_CACHE_TTL_MS) {
+      return { credentials: credentialsCache.data, versions: [] };
+    }
+    const baseUrl = getPublicBlobBaseUrl();
+    if (baseUrl) {
+      const directResp = await fetch(`${baseUrl}/${CREDENTIALS_LATEST_PATH}`, { cache: 'no-store' });
+      if (directResp.ok) {
+        const credentials = await directResp.json();
+        credentialsCache = { data: credentials, fetchedAt: Date.now() };
+        return { credentials, versions: [] };
+      }
+      if (directResp.status !== 404) {
+        return { credentials: EMPTY_CREDENTIALS(), versions: [], blocked: directResp.status === 403 };
+      }
+    }
+  }
+
   const versions = await listCredentialVersions();
   if (versions.length === 0) {
-    return {
-      credentials: {
-        passwords: {},
-        pendingRequests: [],
-        approvedInvestors: {},
-        rejectedEmails: [],
-        history: [],
-      },
-      versions,
-    };
+    return { credentials: EMPTY_CREDENTIALS(), versions };
   }
   const resp = await fetch(`${versions[0].url}?v=${versions[0].version}&t=${Date.now()}`, { cache: 'no-store' });
   if (!resp.ok) {
-    return {
-      credentials: {
-        passwords: {},
-        pendingRequests: [],
-        approvedInvestors: {},
-        rejectedEmails: [],
-        history: [],
-      },
-      versions,
-    };
+    return { credentials: EMPTY_CREDENTIALS(), versions, blocked: resp.status === 403 };
   }
   const credentials = await resp.json();
+  credentialsCache = { data: credentials, fetchedAt: Date.now() };
   return { credentials, versions };
 }
 
@@ -132,13 +156,24 @@ function buildCloudInvestorProfile(p, cleanEmail, fallbackName = '', fallbackCom
 }
 
 async function writeNextCredentialsManifest(nextManifest, previousVersions = []) {
+  const serialized = JSON.stringify(nextManifest);
   const padded = String(nextManifest.version).padStart(8, '0');
-  await put(`${CREDENTIALS_PREFIX}v${padded}-${Date.now()}.json`, JSON.stringify(nextManifest), {
-    access: 'public',
-    contentType: 'application/json',
-    addRandomSuffix: true,
-    cacheControlMaxAge: 0,
-  });
+  await Promise.all([
+    put(`${CREDENTIALS_PREFIX}v${padded}-${Date.now()}.json`, serialized, {
+      access: 'public',
+      contentType: 'application/json',
+      addRandomSuffix: true,
+      cacheControlMaxAge: 0,
+    }),
+    put(CREDENTIALS_LATEST_PATH, serialized, {
+      access: 'public',
+      contentType: 'application/json',
+      addRandomSuffix: false,
+      allowOverwrite: true,
+      cacheControlMaxAge: 0,
+    }),
+  ]);
+  credentialsCache = { data: nextManifest, fetchedAt: Date.now() };
 
   // Nettoyer anciennes versions tout en conservant les sauvegardes récentes
   const stale = previousVersions.slice(BACKUPS_TO_KEEP - 1).map((b) => b.url);
@@ -301,7 +336,7 @@ export default async function handler(req, res) {
     // ------------------------------------------------------------------ SYNCHRONISATION DE PROFIL INVESTISSEUR (ADMIN)
     if (action === 'sync-profile') {
       if (process.env.BLOB_READ_WRITE_TOKEN && body.investorProfile && typeof body.investorProfile === 'object') {
-        const { credentials, versions } = await readCurrentCredentials();
+        const { credentials, versions } = await readCurrentCredentials({ bypassCache: true, includeVersions: true });
         const currentVersion = credentials?.version || 0;
         const nextVersion = currentVersion + 1;
         const currentPasswords = { ...(credentials?.passwords || {}) };
@@ -349,7 +384,7 @@ export default async function handler(req, res) {
       const reg = body.registrationData || {};
       let updatedPending = [];
       if (process.env.BLOB_READ_WRITE_TOKEN) {
-        const { credentials, versions } = await readCurrentCredentials();
+        const { credentials, versions } = await readCurrentCredentials({ bypassCache: true, includeVersions: true });
         const currentVersion = credentials?.version || 0;
         const nextVersion = currentVersion + 1;
         const currentPending = Array.isArray(credentials?.pendingRequests) ? credentials.pendingRequests : [];
@@ -402,7 +437,7 @@ export default async function handler(req, res) {
     if (action === 'reject-request' || action === 'delete-request') {
       let updatedPending = [];
       if (process.env.BLOB_READ_WRITE_TOKEN) {
-        const { credentials, versions } = await readCurrentCredentials();
+        const { credentials, versions } = await readCurrentCredentials({ bypassCache: true, includeVersions: true });
         const currentVersion = credentials?.version || 0;
         const nextVersion = currentVersion + 1;
         const currentPending = Array.isArray(credentials?.pendingRequests) ? credentials.pendingRequests : [];
@@ -449,7 +484,7 @@ export default async function handler(req, res) {
     };
 
     if (process.env.BLOB_READ_WRITE_TOKEN) {
-      const { credentials, versions } = await readCurrentCredentials();
+      const { credentials, versions } = await readCurrentCredentials({ bypassCache: true, includeVersions: true });
       const currentVersion = credentials?.version || 0;
       const nextVersion = currentVersion + 1;
 
