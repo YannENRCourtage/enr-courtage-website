@@ -1,14 +1,12 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
+import React, { useState, useRef, useEffect } from 'react';
+import { BrowserRouter, Routes, Route, useLocation, useNavigate } from 'react-router-dom';
 import { Helmet } from 'react-helmet';
 import { motion, AnimatePresence } from 'framer-motion';
 import Header from '@/components/Header';
 import Hero from '@/components/Hero';
 import ConstructionSection from '@/components/ConstructionSection';
 import AboutSection from '@/components/AboutSection';
-import BatterieSection from '@/components/BatterieSection';
 import BatterieDetailPage from '@/components/BatterieDetailPage';
-import BessEligibilitySimulator from '@/components/BessEligibilitySimulator';
 import TestimonialsCarousel from '@/components/TestimonialsCarousel';
 import ContactForm from '@/components/ContactForm';
 import Footer from '@/components/Footer';
@@ -24,26 +22,37 @@ import InvestorDashboard from '@/components/investor/InvestorDashboard';
 import PortfolioDetailPage from '@/components/investor/PortfolioDetailPage';
 import ProtectedRoute from '@/components/investor/ProtectedRoute';
 import DataRoomCloudSync from '@/components/investor/DataRoomCloudSync';
+function getTabFromLocation(loc) {
+  const params = new URLSearchParams(loc.search);
+  const tabParam = params.get('tab');
+  if (tabParam && ['toiture', 'construction', 'batterie', 'about', 'structure_sur_mesure', 'home'].includes(tabParam)) {
+    return tabParam;
+  }
+  if (loc.pathname === '/structure-metallique-sur-mesure') {
+    return 'structure_sur_mesure';
+  }
+  if (loc.pathname === '/a-propos' || loc.pathname === '/about') {
+    return 'about';
+  }
+  return 'home';
+}
+
 function MainPage() {
-  const [activeTab, setActiveTab] = useState('home');
-  const contactFormRef = useRef(null);
   const location = useLocation();
+  const navigate = useNavigate();
+  const [activeTab, setActiveTab] = useState(() => getTabFromLocation(location));
+  const contactFormRef = useRef(null);
 
   useEffect(() => {
-    const params = new URLSearchParams(location.search);
-    const tabParam = params.get('tab');
-    if (tabParam && ['toiture', 'construction', 'batterie', 'about', 'structure_sur_mesure', 'home'].includes(tabParam)) {
-      setActiveTab(tabParam);
-    } else if (location.pathname === '/structure-metallique-sur-mesure') {
-      setActiveTab('structure_sur_mesure');
-    } else if (location.pathname === '/a-propos' || location.pathname === '/about') {
-      setActiveTab('about');
-    } else if (!tabParam && location.pathname === '/') {
-      setActiveTab('home');
-    }
-  }, [location.search, location.pathname]);
+    setActiveTab(getTabFromLocation(location));
+  }, [location]);
 
   const handleSetActiveTab = (tab) => {
+    if (tab === 'batterie') {
+      navigate('/batterie-soutien-reseau');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
     setActiveTab(tab);
     if (tab === 'home') {
       window.history.pushState({}, '', '/');
@@ -113,16 +122,6 @@ function MainPage() {
             </div>
           </motion.div>
         );
-      case 'batterie':
-        return (
-          <motion.div key="batterie" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }} transition={transition}>
-            <div className="pt-20">
-              <BatterieSection scrollToContact={scrollToContact} />
-              <BessEligibilitySimulator />
-              <div ref={contactFormRef} data-contact-form><ContactForm /></div>
-            </div>
-          </motion.div>
-        );
       case 'about':
         return (
           <motion.div key="about" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }} transition={transition}>
@@ -146,6 +145,10 @@ function MainPage() {
         );
     }
   };
+
+  if (activeTab === 'batterie') {
+    return <BatterieDetailPage />;
+  }
 
   return (
     <div className="min-h-screen bg-white w-full max-w-full overflow-x-hidden relative">

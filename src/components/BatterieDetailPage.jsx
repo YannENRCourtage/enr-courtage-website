@@ -19,6 +19,7 @@ import { Button } from '@/components/ui/button';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import BessEligibilitySimulator from '@/components/BessEligibilitySimulator';
+import BatterieCarousel from '@/components/BatterieCarousel';
 
 const BatterieDetailPage = () => {
   const navigate = useNavigate();
@@ -43,6 +44,7 @@ const BatterieDetailPage = () => {
     } else {
       navigate(`/?tab=${tabId}`);
     }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const scrollToSimulator = () => {
@@ -615,6 +617,38 @@ const BatterieDetailPage = () => {
                 ))}
               </div>
             </div>
+          </div>
+        </section>
+
+        {/* Section Carrousel "Nos installations en images" */}
+        <section
+          className="section-padding bg-white w-full max-w-full overflow-hidden"
+          aria-labelledby="carousel-title"
+        >
+          <div className="max-w-5xl mx-auto container-padding">
+            <motion.div
+              initial={{ opacity: 0, y: 30 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ duration: 0.6 }}
+              className="text-center mb-12"
+            >
+              <h2 id="carousel-title" className="text-3xl md:text-4xl font-bold text-gray-900 mb-4">
+                Nos installations en images
+              </h2>
+              <p className="text-lg text-gray-600 max-w-3xl mx-auto">
+                Découvrez nos batteries de soutien réseau déployées dans différents contextes : agricole, industriel et mixte
+              </p>
+            </motion.div>
+
+            <motion.div
+              initial={{ opacity: 0, y: 30 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ duration: 0.6, delay: 0.2 }}
+            >
+              <BatterieCarousel />
+            </motion.div>
           </div>
         </section>
 

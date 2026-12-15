@@ -98,7 +98,7 @@ const ConstructionSection = () => {
             >
               <img
                 className="w-full h-96 object-cover rounded-2xl shadow-2xl border border-white/10 transform hover:scale-[1.02] transition-transform duration-300"
-                src="https://horizons-cdn.hostinger.com/7934566c-db1f-49b8-9261-1dc6e7b3a05b/c8083f1123229a9d1488c2bd2a6064da.jpg"
+                src="/images/batiment-neuf-photovoltaique.jpg"
                 alt="Bâtiment neuf et ombrière photovoltaïque"
                 width="800"
                 height="600"

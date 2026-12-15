@@ -7,27 +7,27 @@ import { Button } from '@/components/ui/button';
 const BatterieCarousel = () => {
   const images = [
     {
-      url: 'https://horizons-cdn.hostinger.com/7934566c-db1f-49b8-9261-1dc6e7b3a05b/462a2d9fa37c1ede3eea3aac3e1eff7f.jpg',
+      url: '/images/bess-industriel-grillage.jpg',
       alt: 'Installation de batterie de soutien réseau dans un contexte agricole'
     },
     {
-      url: 'https://horizons-cdn.hostinger.com/7934566c-db1f-49b8-9261-1dc6e7b3a05b/4d1f6a84a7c7f91379e429ab6cdf54c4.jpg',
+      url: '/images/bess-zone-industrielle.jpg',
       alt: 'Batterie de soutien réseau installée dans un environnement industriel'
     },
     {
-      url: 'https://horizons-cdn.hostinger.com/7934566c-db1f-49b8-9261-1dc6e7b3a05b/7ce64d59177718b3d28371848b58a86f.jpg',
+      url: '/images/bess-tertiaire-grillage.jpg',
       alt: 'Système de batterie de soutien réseau dans un contexte mixte'
     },
     {
-      url: 'https://horizons-cdn.hostinger.com/7934566c-db1f-49b8-9261-1dc6e7b3a05b/5d3ce4d47bbe495a033759d273700b1e.jpg',
+      url: '/images/bess-zone-artisanale.jpg',
       alt: 'Installation compacte de batterie de soutien réseau'
     },
     {
-      url: 'https://horizons-cdn.hostinger.com/7934566c-db1f-49b8-9261-1dc6e7b3a05b/5daa45d5bb169154255d2de2f7a82065.jpg',
+      url: '/images/bess-campagne-agricole.jpg',
       alt: 'Batterie de soutien réseau intégrée dans un environnement agricole'
     },
     {
-      url: 'https://horizons-cdn.hostinger.com/7934566c-db1f-49b8-9261-1dc6e7b3a05b/dcc60b388545e880a14e928fe75efa98.jpg',
+      url: '/images/bess-centrale-solaire.jpg',
       alt: 'Système de batterie de soutien réseau moderne'
     }
   ];
