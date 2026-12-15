@@ -36,10 +36,8 @@ const Footer = ({ setActiveTab }) => {
             <ul className="space-y-3 text-gray-400">
               <li><button onClick={() => handleNavClick('toiture')} className="text-sm hover:text-[#d4a843] transition-colors text-left">Toiture photovoltaïque</button></li>
               <li><button onClick={() => handleNavClick('batterie')} className="text-sm hover:text-[#d4a843] transition-colors text-left">Batterie de soutien réseau</button></li>
-              <li><button onClick={() => handleNavClick('irve')} className="text-sm hover:text-[#d4a843] transition-colors text-left">Borne de recharge IRVE</button></li>
               <li><button onClick={() => handleNavClick('construction')} className="text-sm hover:text-[#d4a843] transition-colors text-left">Bâtiments & Ombrières</button></li>
-              <li><button onClick={() => handleNavClick('autoconsommation')} className="text-sm hover:text-[#d4a843] transition-colors text-left">Autoconsommation</button></li>
-              <li><button onClick={() => handleNavClick('sechoir')} className="text-sm hover:text-[#d4a843] transition-colors text-left font-medium text-orange-300">Séchoir BatiTech®</button></li>
+              <li><button onClick={() => handleNavClick('structure_sur_mesure')} className="text-sm hover:text-[#d4a843] transition-colors text-left">Structure métallique sur-mesure</button></li>
             </ul>
           </motion.div>
 
@@ -47,20 +45,28 @@ const Footer = ({ setActiveTab }) => {
             <span className="text-sm font-semibold mb-5 block uppercase tracking-wider text-white/80">Liens Utiles</span>
             <ul className="space-y-3 text-gray-400 mb-8">
               <li><button onClick={() => handleNavClick('about')} className="text-sm hover:text-[#d4a843] transition-colors text-left">À propos</button></li>
-              <li><a href="https://enr-courtage-energie.fr/" target="_blank" rel="noopener noreferrer" className="text-sm hover:text-[#d4a843] transition-colors">enr-courtage-energie.fr</a></li>
             </ul>
 
-            {/* Adhérent ENERPLAN */}
-            <div className="flex flex-col items-start space-y-2 mt-8">
-              <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Adhérent ENERPLAN</span>
-              <a href="https://www.enerplan.asso.fr/" target="_blank" rel="noopener noreferrer" className="inline-block hover:opacity-80 transition-all duration-300" aria-label="Visiter ENERPLAN">
+            {/* Logo KORTEXIA - Génération de leads */}
+            <div className="flex flex-col items-start mt-8">
+              <a
+                href="https://kortexia-lead.fr/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-block hover:opacity-80 transition-all duration-300"
+                aria-label="Accès KORTEXIA"
+              >
                 <img
-                  src="/logo-enerplan.jpg"
-                  alt="Logo ENERPLAN - Syndicat des professionnels de l'énergie solaire"
-                  className="h-9 w-auto object-contain rounded-lg bg-white p-1"
-                  loading="lazy" decoding="async"
+                  src="/logo-kortexia.png"
+                  alt="Logo KORTEXIA - Génération de leads"
+                  width="173"
+                  height="49"
+                  className="h-9 w-auto object-contain rounded-lg bg-white p-1.5 shadow-sm"
+                  loading="lazy"
+                  decoding="async"
                 />
               </a>
+              <span className="text-xs font-semibold text-gray-400 tracking-wide uppercase mt-1">Génération de leads</span>
             </div>
           </motion.div>
 
@@ -88,28 +94,6 @@ const Footer = ({ setActiveTab }) => {
                 <Lock className="h-3.5 w-3.5 text-amber-400" />
                 <span>Espace Investisseurs (M&A)</span>
               </a>
-
-              {/* Logo KORTEXIA */}
-              <div className="pt-2 flex flex-col items-start">
-                <a
-                  href="https://kortexia-lead.fr/"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-block hover:opacity-80 transition-all duration-300"
-                  aria-label="Accès KORTEXIA"
-                >
-                  <img
-                    src="/logo-kortexia.png"
-                    alt="Logo KORTEXIA - Génération de leads"
-                    width="173"
-                    height="49"
-                    className="h-9 w-auto object-contain rounded-lg bg-white p-1.5 shadow-sm"
-                    loading="lazy"
-                    decoding="async"
-                  />
-                </a>
-                <span className="text-xs font-semibold text-gray-400 tracking-wide uppercase mt-1">Génération de leads</span>
-              </div>
             </div>
           </motion.div>
         </div>

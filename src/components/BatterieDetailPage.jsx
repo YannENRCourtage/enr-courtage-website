@@ -33,8 +33,16 @@ const BatterieDetailPage = () => {
     );
   }, [location.search, location.hash]);
 
-  const handleTabClick = () => {
-    navigate('/');
+  const handleTabClick = (tabId) => {
+    if (!tabId || tabId === 'home') {
+      navigate('/');
+    } else if (tabId === 'structure_sur_mesure') {
+      navigate('/structure-metallique-sur-mesure');
+    } else if (tabId === 'batterie') {
+      navigate('/batterie-soutien-reseau');
+    } else {
+      navigate(`/?tab=${tabId}`);
+    }
   };
 
   const scrollToSimulator = () => {

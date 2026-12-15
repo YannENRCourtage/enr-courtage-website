@@ -13,7 +13,6 @@ import {
   Send,
   Loader2,
   Sparkles,
-  Share2,
   Phone,
   Mail,
   User,
@@ -647,7 +646,6 @@ export default function BessEligibilitySimulator({ isDirectMode = false, embedde
   const [isSubmittingLead, setIsSubmittingLead] = useState(false);
   const [leadSubmitted, setLeadSubmitted] = useState(false);
   const [submitError, setSubmitError] = useState('');
-  const [shareCopied, setShareCopied] = useState(false);
 
   // Distance en temps réel entre le transformateur Enedis et le curseur terrain
   const distanceMeters = calculateDistanceMeters(markerA, markerB);
@@ -948,14 +946,6 @@ export default function BessEligibilitySimulator({ isDirectMode = false, embedde
     } finally {
       setIsSubmittingLead(false);
     }
-  };
-
-  // Partage du lien du simulateur
-  const handleCopyShareLink = () => {
-    const shareUrl = 'https://www.enr-courtage.fr/batterie-soutien-reseau?mode=simulateur#simulateur-eligibilite';
-    navigator.clipboard?.writeText(shareUrl);
-    setShareCopied(true);
-    setTimeout(() => setShareCopied(false), 3000);
   };
 
   // Réinitialisation complète pour refaire une nouvelle simulation
@@ -1686,19 +1676,6 @@ export default function BessEligibilitySimulator({ isDirectMode = false, embedde
               )}
             </div>
           )}
-        </div>
-
-        {/* Barre de partage rapide Facebook / Lien direct */}
-        <div className="mt-6 flex flex-wrap items-center justify-center gap-3 text-xs text-slate-400">
-          <span>Vous connaissez un propriétaire disposant d&apos;un terrain proche d&apos;un transformateur ?</span>
-          <button
-            type="button"
-            onClick={handleCopyShareLink}
-            className="px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white font-bold flex items-center gap-1.5 transition cursor-pointer"
-          >
-            <Share2 className="w-3.5 h-3.5 text-emerald-400" />
-            <span>{shareCopied ? 'Lien copié !' : 'Partager ce simulateur'}</span>
-          </button>
         </div>
       </div>
     </section>

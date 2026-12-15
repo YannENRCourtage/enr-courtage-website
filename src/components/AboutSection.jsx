@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Building2, Sun, Battery, Car, Building, Zap, Wheat, ShieldCheck, Award, RefreshCw, ArrowRight, Phone, PhoneCall, Send, CheckCircle2 } from 'lucide-react';
+import { Building2, Sun, Battery, Building, ShieldCheck, Award, RefreshCw, ArrowRight } from 'lucide-react';
 import ContactForm from './ContactForm';
 
 const AboutSection = () => {
@@ -38,15 +38,6 @@ const AboutSection = () => {
       bgClass: "bg-gradient-to-b from-teal-950/40 via-[#0a101d] to-[#070b14] border-teal-500/30 hover:border-teal-400"
     },
     {
-      id: 'irve',
-      path: '/?tab=irve',
-      icon: <Car className="h-7 w-7 text-amber-400" />,
-      title: "Borne de recharge IRVE",
-      description: "Déploiement et exploitation d'infrastructures de recharge pour véhicules électriques d'entreprises et collectivités.",
-      badge: "Mobilité Électrique",
-      bgClass: "bg-gradient-to-b from-amber-950/40 via-[#0a101d] to-[#070b14] border-amber-500/30 hover:border-amber-400"
-    },
-    {
       id: 'construction',
       path: '/?tab=construction',
       icon: <Building className="h-7 w-7 text-indigo-400" />,
@@ -54,24 +45,6 @@ const AboutSection = () => {
       description: "Construction de hangars neufs ou d'ombrières de parking photovoltaïques 100% financés par nos investisseurs.",
       badge: "100% Financé",
       bgClass: "bg-gradient-to-b from-indigo-950/40 via-[#0a101d] to-[#070b14] border-indigo-500/30 hover:border-indigo-400"
-    },
-    {
-      id: 'autoconsommation',
-      path: '/?tab=autoconsommation',
-      icon: <Zap className="h-7 w-7 text-blue-400" />,
-      title: "Autoconsommation (Individuelle & Collective)",
-      description: "Production et partage local d'énergie solaire sans apport financier pour réduire immédiatement les factures d'électricité.",
-      badge: "Économies Immédiates",
-      bgClass: "bg-gradient-to-b from-blue-950/40 via-[#0a101d] to-[#070b14] border-blue-500/30 hover:border-blue-400"
-    },
-    {
-      id: 'sechoir',
-      path: '/sechoir-batitech',
-      icon: <Wheat className="h-7 w-7 text-amber-400" />,
-      title: "Séchoir Multi-Matières BatiTech®",
-      description: "Solution clé en main associant séchage agricole & forestier haute performance et toiture solaire thermocoolée.",
-      badge: "Séchage & Solaire",
-      bgClass: "bg-gradient-to-b from-amber-950/40 via-[#0a101d] to-[#070b14] border-amber-500/30 hover:border-amber-400"
     }
   ];
 
@@ -157,10 +130,6 @@ const AboutSection = () => {
             <p className="text-gray-300 text-base md:text-lg leading-relaxed mb-6">
               Notre expertise couvre une gamme complète de solutions : la construction sur-mesure de bâtiments à charpente métallique, la valorisation de toitures en revente totale d'électricité, le déploiement de batteries de soutien au réseau national, l'installation de bornes de recharge IRVE, les bâtiments et ombrières de parking 100% tiers financés, ainsi que l'autoconsommation solaire individuelle et collective.
             </p>
-
-            <p className="text-gray-300 text-base md:text-lg leading-relaxed mb-6">
-              En tant que <strong className="text-amber-400">membre de l'association ENERPLAN</strong> (le syndicat des professionnels de l'énergie solaire), nous garantissons l'excellence technique, la rigueur réglementaire et le sérieux irréprochable de toutes nos installations sur l'ensemble du territoire français.
-            </p>
           </motion.div>
 
           <motion.div
@@ -192,7 +161,7 @@ const AboutSection = () => {
 
         </div>
 
-        {/* Section 2: Nos 6 Solutions & Métiers */}
+        {/* Section 2: Nos 4 Solutions & Métiers */}
         <motion.div
           initial={{ opacity: 0, y: 30 }}
           whileInView={{ opacity: 1, y: 0 }}
@@ -202,14 +171,14 @@ const AboutSection = () => {
         >
           <div className="text-center mb-14">
             <h2 className="text-3xl sm:text-4xl font-extrabold text-white mb-4 tracking-tight">
-              Nos 6 Métiers & Solutions Globales
+              Nos 4 Métiers & Solutions Globales
             </h2>
             <p className="text-gray-400 text-base md:text-lg max-w-3xl mx-auto">
               Cliquez sur une solution pour découvrir son simulateur et ses fonctionnalités dédiées.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
             {solutions.map((sol) => (
               <div
                 key={sol.id}

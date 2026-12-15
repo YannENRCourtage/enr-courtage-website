@@ -1,7 +1,7 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Car, Building, Zap, ArrowRight, Sun, Building2, Wheat, MapPin } from 'lucide-react';
+import { Building, ArrowRight, Sun, Building2, MapPin } from 'lucide-react';
 import BessEligibilitySimulator from '@/components/BessEligibilitySimulator';
 
 const Hero = ({ setActiveTab }) => {
@@ -17,37 +17,12 @@ const Hero = ({ setActiveTab }) => {
       bgClass: "bg-gradient-to-b from-lime-950/40 via-[#0a101d] to-[#070b14] border-lime-500/30 hover:border-lime-400"
     },
     {
-      id: 'sechoir',
-      icon: <Wheat className="h-7 w-7" />,
-      title: "Séchoir Multi-Matières BatiTech®",
-      description: "Séchez fourrage, céréales et plaquettes forestières grâce à la technologie thermovoltaïque Cogen'Air®",
-      accent: "#f59e0b",
-      isFeatured: true,
-      bgClass: "bg-gradient-to-b from-orange-950/40 via-[#0a101d] to-[#070b14] border-orange-500/30 hover:border-orange-400"
-    },
-    {
-      id: 'irve',
-      icon: <Car className="h-7 w-7" />,
-      title: "Borne de recharge IRVE",
-      description: "Installez des bornes de recharge pour véhicules électriques sur votre site",
-      accent: "#d4a843",
-      bgClass: "bg-gradient-to-b from-amber-950/40 via-[#0a101d] to-[#070b14] border-amber-500/30 hover:border-amber-400"
-    },
-    {
       id: 'construction',
       icon: <Building className="h-7 w-7" />,
       title: "Bâtiments & Ombrières tiers financés",
       description: "Obtenez un bâtiment neuf ou une ombrière photovoltaïque 100% financé",
       accent: "#6366f1",
       bgClass: "bg-gradient-to-b from-indigo-950/40 via-[#0a101d] to-[#070b14] border-indigo-500/30 hover:border-indigo-400"
-    },
-    {
-      id: 'autoconsommation',
-      icon: <Zap className="h-7 w-7" />,
-      title: "Autoconsommation",
-      description: "Produisez votre propre énergie et réduisez votre facture d'électricité",
-      accent: "#2563eb",
-      bgClass: "bg-gradient-to-b from-blue-950/40 via-[#0a101d] to-[#070b14] border-blue-500/30 hover:border-blue-400"
     },
     {
       id: 'structure_sur_mesure',
@@ -65,9 +40,6 @@ const Hero = ({ setActiveTab }) => {
     } else if (cardId === 'structure_sur_mesure') {
       navigate('/structure-metallique-sur-mesure');
       setActiveTab('structure_sur_mesure');
-    } else if (cardId === 'sechoir') {
-      navigate('/sechoir-batitech');
-      setActiveTab('sechoir');
     } else {
       setActiveTab(cardId);
     }
@@ -215,8 +187,8 @@ const Hero = ({ setActiveTab }) => {
             </p>
           </div>
 
-          {/* 6 Solution Cards (2 rows of 3) incluant Séchoir Multi-Matières BatiTech® en petit cadre */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {/* 3 Solution Cards sur la même ligne */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {cards.map((card, index) => (
               <motion.div
                 key={card.id}

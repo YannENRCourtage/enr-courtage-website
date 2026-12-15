@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Menu, X, Mail, Building2, Zap, Battery, Car, ChevronDown, Sun, Wheat, Lock } from 'lucide-react';
+import { Menu, X, Mail, Building2, Battery, ChevronDown, Sun, Lock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
 const Header = ({ activeTab, setActiveTab, scrollToContact }) => {
@@ -30,29 +30,10 @@ const Header = ({ activeTab, setActiveTab, scrollToContact }) => {
       color: 'hover:bg-lime-50 hover:text-lime-700'
     },
     { 
-      id: 'irve', 
-      label: 'Borne de recharge IRVE', 
-      icon: <Car className="h-5 w-5" />,
-      color: 'hover:bg-amber-50 hover:text-amber-700'
-    },
-    { 
       id: 'construction', 
       label: 'Bâtiments & Ombrières tiers financés', 
       icon: <Building2 className="h-5 w-5" />,
       color: 'hover:bg-indigo-50 hover:text-indigo-700'
-    },
-    { 
-      id: 'autoconsommation', 
-      label: 'Autoconsommation', 
-      icon: <Zap className="h-5 w-5" />,
-      color: 'hover:bg-blue-50 hover:text-blue-700'
-    },
-    { 
-      id: 'sechoir', 
-      label: 'Séchoir BatiTech®', 
-      icon: <Wheat className="h-5 w-5" />,
-      color: 'hover:bg-orange-50 hover:text-orange-700',
-      isNew: true
     }
   ];
 
@@ -62,9 +43,6 @@ const Header = ({ activeTab, setActiveTab, scrollToContact }) => {
     } else if (tabId === 'structure_sur_mesure') {
       navigate('/structure-metallique-sur-mesure');
       setActiveTab('structure_sur_mesure');
-    } else if (tabId === 'sechoir') {
-      navigate('/sechoir-batitech');
-      setActiveTab('sechoir');
     } else if (tabId === 'home') {
       navigate('/');
       setActiveTab('home');
@@ -82,9 +60,6 @@ const Header = ({ activeTab, setActiveTab, scrollToContact }) => {
     } else if (solutionId === 'structure_sur_mesure') {
       navigate('/structure-metallique-sur-mesure');
       setActiveTab('structure_sur_mesure');
-    } else if (solutionId === 'sechoir') {
-      navigate('/sechoir-batitech');
-      setActiveTab('sechoir');
     } else {
       navigate(`/?tab=${solutionId}`);
       setActiveTab(solutionId);
@@ -137,7 +112,7 @@ const Header = ({ activeTab, setActiveTab, scrollToContact }) => {
               >
                 <button
                   className={`flex items-center px-4 py-2 rounded-xl text-sm font-bold transition-all duration-200 ${
-                    ['construction', 'autoconsommation', 'batterie', 'irve', 'toiture', 'structure_sur_mesure', 'sechoir'].includes(activeTab)
+                    ['construction', 'batterie', 'toiture', 'structure_sur_mesure'].includes(activeTab)
                       ? 'text-white bg-[#0f2847] shadow-md shadow-slate-900/10'
                       : 'text-gray-700 hover:text-[#0f2847] hover:bg-gray-100/80'
                   }`}
@@ -264,7 +239,7 @@ const Header = ({ activeTab, setActiveTab, scrollToContact }) => {
                     <button
                       onClick={() => setIsDropdownOpen(!isDropdownOpen)}
                       className={`flex items-center justify-between w-full px-4 py-3 rounded-xl text-sm font-bold transition-colors duration-200 ${
-                        ['construction', 'autoconsommation', 'batterie', 'irve', 'toiture', 'structure_sur_mesure', 'sechoir'].includes(activeTab)
+                        ['construction', 'batterie', 'toiture', 'structure_sur_mesure'].includes(activeTab)
                           ? 'text-white bg-[#0f2847] shadow-sm'
                           : 'text-gray-700 hover:text-[#0f2847] hover:bg-gray-50'
                       }`}

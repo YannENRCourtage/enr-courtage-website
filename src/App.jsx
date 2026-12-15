@@ -4,7 +4,6 @@ import { Helmet } from 'react-helmet';
 import { motion, AnimatePresence } from 'framer-motion';
 import Header from '@/components/Header';
 import Hero from '@/components/Hero';
-import AutoconsommationSection from '@/components/AutoconsommationSection';
 import ConstructionSection from '@/components/ConstructionSection';
 import AboutSection from '@/components/AboutSection';
 import BatterieSection from '@/components/BatterieSection';
@@ -14,14 +13,11 @@ import TestimonialsCarousel from '@/components/TestimonialsCarousel';
 import ContactForm from '@/components/ContactForm';
 import Footer from '@/components/Footer';
 import { Toaster } from '@/components/ui/toaster';
-import EligibilitySimulator from '@/components/EligibilitySimulator';
 
-import IrveSection from '@/components/IrveSection';
 import ToiturePhotovoltaiqueSection from '@/components/ToiturePhotovoltaiqueSection';
 import ConfigurateurCharpente from '@/components/ConfigurateurCharpente';
 import StructureSurMesureSection from '@/components/StructureSurMesureSection';
 import WhyUsBentoSection from '@/components/WhyUsBentoSection';
-import BatitechSection from '@/components/BatitechSection';
 import InvestorAuthPage from '@/components/investor/InvestorAuthPage';
 import NdaSignaturePage from '@/components/investor/NdaSignaturePage';
 import InvestorDashboard from '@/components/investor/InvestorDashboard';
@@ -36,12 +32,10 @@ function MainPage() {
   useEffect(() => {
     const params = new URLSearchParams(location.search);
     const tabParam = params.get('tab');
-    if (tabParam && ['toiture', 'autoconsommation', 'irve', 'construction', 'batterie', 'about', 'structure_sur_mesure', 'sechoir', 'home'].includes(tabParam)) {
+    if (tabParam && ['toiture', 'construction', 'batterie', 'about', 'structure_sur_mesure', 'home'].includes(tabParam)) {
       setActiveTab(tabParam);
     } else if (location.pathname === '/structure-metallique-sur-mesure') {
       setActiveTab('structure_sur_mesure');
-    } else if (location.pathname === '/sechoir-batitech' || location.pathname === '/sechoir-multimatieres-batitech') {
-      setActiveTab('sechoir');
     } else if (location.pathname === '/a-propos' || location.pathname === '/about') {
       setActiveTab('about');
     } else if (!tabParam && location.pathname === '/') {
@@ -55,8 +49,6 @@ function MainPage() {
       window.history.pushState({}, '', '/');
     } else if (tab === 'structure_sur_mesure') {
       window.history.pushState({}, '', '/structure-metallique-sur-mesure');
-    } else if (tab === 'sechoir') {
-      window.history.pushState({}, '', '/sechoir-batitech');
     } else if (tab === 'about') {
       window.history.pushState({}, '', '/?tab=about');
     } else {
@@ -100,41 +92,11 @@ function MainPage() {
             </div>
           </motion.div>
         );
-      case 'sechoir':
-        return (
-          <motion.div key="sechoir" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }} transition={transition}>
-            <div className="pt-20">
-              <BatitechSection />
-              <TestimonialsCarousel />
-              <div ref={contactFormRef} data-contact-form><ContactForm /></div>
-            </div>
-          </motion.div>
-        );
       case 'toiture':
         return (
           <motion.div key="toiture" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }} transition={transition}>
             <div className="pt-20">
               <ToiturePhotovoltaiqueSection />
-              <TestimonialsCarousel />
-              <div ref={contactFormRef} data-contact-form><ContactForm /></div>
-            </div>
-          </motion.div>
-        );
-      case 'autoconsommation':
-        return (
-          <motion.div key="autoconsommation" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }} transition={transition}>
-            <div className="pt-20">
-              <AutoconsommationSection />
-              <TestimonialsCarousel />
-              <div ref={contactFormRef} data-contact-form><ContactForm /></div>
-            </div>
-          </motion.div>
-        );
-      case 'irve':
-        return (
-          <motion.div key="irve" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }} transition={transition}>
-            <div className="pt-20">
-              <IrveSection />
               <TestimonialsCarousel />
               <div ref={contactFormRef} data-contact-form><ContactForm /></div>
             </div>
@@ -189,8 +151,8 @@ function MainPage() {
     <div className="min-h-screen bg-white w-full max-w-full overflow-x-hidden relative">
       <Helmet>
         <title>ENR COURTAGE – Le partenaire de vos projets ENR</title>
-        <meta name="description" content="ENR COURTAGE – Le partenaire de vos projets ENR. Batterie de soutien réseau (BESS), bornes IRVE, bâtiments & ombrières photovoltaïques, autoconsommation solaire." />
-        <meta name="keywords" content="ENR COURTAGE, stockage batterie BESS, photovoltaïque, borne de recharge IRVE, autoconsommation solaire, énergies renouvelables" />
+        <meta name="description" content="ENR COURTAGE – Le partenaire de vos projets ENR. Batterie de soutien réseau (BESS), toiture photovoltaïque, bâtiments & ombrières photovoltaïques et structures métalliques sur-mesure." />
+        <meta name="keywords" content="ENR COURTAGE, stockage batterie BESS, photovoltaïque, charpente métallique, bâtiments photovoltaïques, énergies renouvelables" />
       </Helmet>
 
       <Header activeTab={activeTab} setActiveTab={handleSetActiveTab} scrollToContact={scrollToContact} />
@@ -210,8 +172,6 @@ function App() {
       <Routes>
         <Route path="/" element={<MainPage />} />
         <Route path="/structure-metallique-sur-mesure" element={<MainPage />} />
-        <Route path="/sechoir-batitech" element={<MainPage />} />
-        <Route path="/sechoir-multimatieres-batitech" element={<MainPage />} />
         <Route path="/a-propos" element={<MainPage />} />
         <Route path="/about" element={<MainPage />} />
         <Route path="/batterie-soutien-reseau" element={<BatterieDetailPage />} />
