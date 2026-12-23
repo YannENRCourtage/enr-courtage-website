@@ -129,11 +129,11 @@ export default function InteractiveMap({
           <div style="font-weight: 800; color: #0891b2; font-size: 13px;">#${site.id} ${site.name || site.ville} (${site.dept})</div>
           <div style="font-size: 11px; color: #64748b; margin-top: 2px;">Bailleur : <strong>${site.bailleur || site.client || '-'}</strong></div>
           <div style="margin-top: 6px; display: flex; justify-content: space-between; gap: 8px; font-size: 11px;">
-            <span>Puissance : <strong style="color: #0891b2;">${is1Mw ? '1 MW (1 000 kW)' : `${site.kw || 500} kW`}</strong></span>
+            <span>Puissance : <strong style="color: #0891b2;">${is1Mw ? '1 MW HTA (1 000 kW)' : `${site.kw || 500} kW BT (2 × 250 kVA)`}</strong></span>
             <span style="color: #047857; font-weight: 700;">${site.statut || 'URBA OK'}</span>
           </div>
           <div style="font-size: 10px; color: #475569; margin-top: 4px;">
-            Poste Source : <strong>${site.posteSource || 'HTA 20 kV'}</strong>${site.distHta ? ` (${site.distHta})` : ''}
+            Poste Source : <strong>${site.posteSource || 'BT (2 × 250 kVA)'}</strong>${site.distHta ? ` (${site.distHta})` : ''}
           </div>
           ${site.zoneCre ? `<div style="font-size: 10px; color: #0369a1; margin-top: 2px; font-weight: 600;">CRE 2025-227 : ${site.zoneCre}</div>` : ''}
           <div style="font-size: 10px; color: #475569; margin-top: 3px;">
@@ -167,7 +167,7 @@ export default function InteractiveMap({
             Cartographie des Implantations
           </span>
           <span className="text-slate-500">•</span>
-          <span className="text-slate-400">Grand Sud-Ouest (Nouvelle-Aquitaine & Occitanie)</span>
+          <span className="text-slate-400">Grand Sud-Ouest &amp; Territoires France</span>
         </div>
         <div className="flex items-center gap-2">
           <span className="px-2.5 py-1 rounded-full text-[11px] font-black tracking-wider uppercase bg-emerald-100 text-emerald-800 border border-emerald-300 shadow-2xs">
@@ -205,7 +205,7 @@ export default function InteractiveMap({
             {bessSites.length > 0 && (
               <span className="flex items-center gap-1">
                 <span className="w-2.5 h-2.5 rounded-full bg-cyan-500 inline-block"></span>
-                <span>BESS 500 kW ({bessSites.length} site{bessSites.length > 1 ? 's' : ''})</span>
+                <span>{bessSites.some((s) => Number(s.kw) >= 1000) ? 'BESS 1 MW HTA' : 'BESS 500 kW BT'} ({bessSites.length} site{bessSites.length > 1 ? 's' : ''})</span>
               </span>
             )}
             {pvSites.length > 0 && (

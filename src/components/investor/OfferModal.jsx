@@ -110,7 +110,7 @@ export default function OfferModal({
 
   // Form State
   const [targetPortfolio, setTargetPortfolio] = useState(resolvedPortfolioId);
-  const [selectedPowerKw, setSelectedPowerKw] = useState(defaultPowerKw === 500 ? 500 : 1000);
+  const [selectedPowerKw, setSelectedPowerKw] = useState(defaultPowerKw === 1000 ? 1000 : 500);
   const [offerType, setOfferType] = useState('total');
   const [localSelectedSiteIds, setLocalSelectedSiteIds] = useState([]);
   const [siteSearchTerm, setSiteSearchTerm] = useState('');
@@ -213,7 +213,7 @@ export default function OfferModal({
 
       setTargetPortfolio(resolvedPortfolioId);
       setSelectedPowerKw(
-        existingOffer?.selectedPowerKw === 500 || defaultPowerKw === 500 ? 500 : 1000
+        existingOffer?.selectedPowerKw === 1000 || defaultPowerKw === 1000 ? 1000 : 500
       );
 
       if (existingOffer) {
@@ -958,50 +958,50 @@ export default function OfferModal({
                   )}
                 </div>
 
-                {/* Choix de configuration 1 MW (Option 1 - Défaut) vs 500 kW (Option 2) pour FARADAY & EDISON */}
+                {/* Choix de configuration 500 kW BT (Option 1 - Défaut) vs 1 MW HTA (Option 2) pour FARADAY & EDISON */}
                 {isTargetBess && (() => {
                   const pSet = portfolioSettings?.[targetPortfolio] || {};
+                  const c500 = pSet.capex500kW ?? 204000;
                   const c1Mw = pSet.capex1MW ?? 318300;
-                  const c500 = pSet.capex500kW ?? 229000;
-                  const l1Mw = pSet.loyer1MW ?? 4000;
                   const l500 = pSet.loyer500kW ?? 2000;
-                  const sitesN = availableSites.length || (targetPortfolio === 'edison' ? 20 : 25);
-                  const mw1 = (sitesN * 1.0).toFixed(1).replace('.', ',');
+                  const l1Mw = pSet.loyer1MW ?? 4000;
+                  const sitesN = availableSites.length || (targetPortfolio === 'edison' ? 20 : 26);
                   const mw500 = (sitesN * 0.5).toFixed(1).replace('.', ',');
+                  const mw1 = (sitesN * 1.0).toFixed(1).replace('.', ',');
                   const pLabel = targetPortfolio === 'edison' ? 'EDISON' : 'FARADAY';
                   return (
                     <div className="p-3.5 rounded-2xl bg-cyan-50/60 border border-cyan-200 space-y-2">
                       <label className="block text-xs font-black text-cyan-950">
-                        Configuration unitaire retenue sur {pLabel} (1 MW vs 500 kW / site) *
+                        Configuration unitaire retenue sur {pLabel} (500 kW BT vs 1 MW HTA / site) *
                       </label>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
-                        <button
-                          type="button"
-                          onClick={() => setSelectedPowerKw(1000)}
-                          className={`p-3 rounded-xl border-2 text-left transition cursor-pointer ${
-                            selectedPowerKw === 1000
-                              ? 'bg-white border-cyan-500 text-slate-900 shadow-xs'
-                              : 'bg-white/60 border-slate-200 text-slate-600 hover:bg-white'
-                          }`}
-                        >
-                          <div className="font-black text-slate-900">Option 1 — 1 MW / site (Référence)</div>
-                          <div className="text-[11px] text-slate-500 mt-0.5">
-                            {mw1} MW total • Loyer {new Intl.NumberFormat('fr-FR').format(l1Mw)} €/an/site • CAPEX {(c1Mw / 1000).toFixed(1).replace('.', ',')} k€/site
-                          </div>
-                        </button>
-
                         <button
                           type="button"
                           onClick={() => setSelectedPowerKw(500)}
                           className={`p-3 rounded-xl border-2 text-left transition cursor-pointer ${
                             selectedPowerKw === 500
+                              ? 'bg-white border-cyan-500 text-slate-900 shadow-xs'
+                              : 'bg-white/60 border-slate-200 text-slate-600 hover:bg-white'
+                          }`}
+                        >
+                          <div className="font-black text-slate-900">Option 1 — 500 kW BT / site (Référence)</div>
+                          <div className="text-[11px] text-slate-500 mt-0.5">
+                            {mw500} MW total • Loyer {new Intl.NumberFormat('fr-FR').format(l500)} €/an/site • CAPEX {(c500 / 1000).toFixed(0)} k€/site
+                          </div>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setSelectedPowerKw(1000)}
+                          className={`p-3 rounded-xl border-2 text-left transition cursor-pointer ${
+                            selectedPowerKw === 1000
                               ? 'bg-white border-indigo-500 text-slate-900 shadow-xs'
                               : 'bg-white/60 border-slate-200 text-slate-600 hover:bg-white'
                           }`}
                         >
-                          <div className="font-black text-slate-900">Option 2 — 500 kW / site</div>
+                          <div className="font-black text-slate-900">Option 2 — 1 MW HTA / site</div>
                           <div className="text-[11px] text-slate-500 mt-0.5">
-                            {mw500} MW total • Loyer {new Intl.NumberFormat('fr-FR').format(l500)} €/an/site • CAPEX {(c500 / 1000).toFixed(0)} k€/site
+                            {mw1} MW total • Loyer {new Intl.NumberFormat('fr-FR').format(l1Mw)} €/an/site • CAPEX {(c1Mw / 1000).toFixed(1).replace('.', ',')} k€/site
                           </div>
                         </button>
                       </div>

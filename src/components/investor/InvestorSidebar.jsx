@@ -71,7 +71,7 @@ export default function InvestorSidebar({
     const curCust = customSites?.faraday || [];
     const all = [...(p?.sites || []), ...curCust].filter((s) => !curDel.includes(s.id));
     const active = all.filter((s) => !curSold.includes(s.id));
-    const maxMw = ((active.length * 1000) / 1000).toFixed(1).replace('.', ',');
+    const maxMw = ((active.length * 500) / 1000).toFixed(1).replace('.', ',');
     return {
       count: active.length,
       powerStr: `${maxMw} MW`,
@@ -86,7 +86,7 @@ export default function InvestorSidebar({
     const curCust = customSites?.edison || [];
     const all = [...(p?.sites || []), ...curCust].filter((s) => !curDel.includes(s.id));
     const active = all.filter((s) => !curSold.includes(s.id));
-    const maxMw = ((active.length * 1000) / 1000).toFixed(1).replace('.', ',');
+    const maxMw = ((active.length * 500) / 1000).toFixed(1).replace('.', ',');
     return {
       count: active.length,
       powerStr: `${maxMw} MW`,

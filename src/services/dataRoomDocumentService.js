@@ -107,25 +107,45 @@ export function resolveRealDocument(file, portfolio) {
     };
   }
 
-  // 1c. Résolution des fichiers Excel par défaut (Matrices économiques, Business Plans, Hypothèses)
+  // 1c. Résolution des fichiers Excel par défaut (Matrices économiques, Business Plans, Caparéseau ODRE)
   if (isExcel) {
     const pId = String(portfolio?.id || portfolio?.name || '').toLowerCase();
-    const isVolta = pId.includes('volta') || portfolio?.type === 'BESS';
     const lowName = String(file.name || file.fileName || '').toLowerCase();
+    const isEdison = pId.includes('edison') || lowName.includes('edison');
+    const isFaraday = pId.includes('faraday') || lowName.includes('faraday') || (!isEdison && portfolio?.type === 'BESS');
 
-    if (isVolta) {
-      if (lowName.includes('hypo') || lowName.includes('fcr') || lowName.includes('mdc') || lowName.includes('revenu')) {
+    if (isEdison) {
+      if (lowName.includes('capareseau') || lowName.includes('odre') || lowName.includes('matrice')) {
         return {
-          url: '/documents/dataroom/Hypotheses_revenus_FCR_aFRR_MdC_VOLTA.xlsx',
-          fileName: 'Hypotheses_revenus_FCR_aFRR_MdC_VOLTA.xlsx',
+          url: '/documents/dataroom/Matrice_Capareseau_ODRE_EDISON_20_Sites.xlsx',
+          fileName: 'Matrice_Capareseau_ODRE_EDISON_20_Sites.xlsx',
           isExcel: true,
           isFiche: false,
           isBail: false,
         };
       }
       return {
-        url: '/documents/dataroom/Matrice_economique_BESS_consolidee_VOLTA.xlsx',
-        fileName: 'Matrice_economique_BESS_consolidee_VOLTA.xlsx',
+        url: '/documents/dataroom/Business_Plan_Consolide_EDISON_20_Sites.xlsx',
+        fileName: 'Business_Plan_Consolide_EDISON_20_Sites.xlsx',
+        isExcel: true,
+        isFiche: false,
+        isBail: false,
+      };
+    }
+
+    if (isFaraday) {
+      if (lowName.includes('capareseau') || lowName.includes('odre') || lowName.includes('matrice')) {
+        return {
+          url: '/documents/dataroom/Matrice_Capareseau_ODRE_FARADAY_26_Sites.xlsx',
+          fileName: 'Matrice_Capareseau_ODRE_FARADAY_26_Sites.xlsx',
+          isExcel: true,
+          isFiche: false,
+          isBail: false,
+        };
+      }
+      return {
+        url: '/documents/dataroom/Business_Plan_Consolide_FARADAY_26_Sites.xlsx',
+        fileName: 'Business_Plan_Consolide_FARADAY_26_Sites.xlsx',
         isExcel: true,
         isFiche: false,
         isBail: false,

@@ -1,9 +1,9 @@
 /**
  * Moteur Financier Clean Horizon (20 ans • 2027-2046) — Portefeuilles BESS Stand-Alone (FARADAY & EDISON)
  *
- * Paramétrage strict (Dossiers Prêteurs 2026-11-30) :
- * - Configuration 1 (par défaut) : 1 MW / site (2 088 kWh • 8 armoires BESS • CAPEX 318 300 €/site • Loyer 4 000 €/an)
- * - Configuration 2 : 500 kW / site (1 044 kWh • 4 armoires BESS • CAPEX 229 000 €/site • Loyer 2 000 €/an)
+ * Paramétrage strict (Dossiers Prêteurs 2026-12-23 • Pour Compte Tiers) :
+ * - Configuration 1 (référence par défaut) : 500 kW BT (2 × 250 kVA) / site (1 044 kWh • 4 armoires CESC Mercury 261 • CAPEX 204 000 €/site • Loyer 2 000 €/an)
+ * - Configuration 2 (extension HTA 20 kV) : 1 MW HTA / site (2 088 kWh • 8 armoires BESS • CAPEX 318 300 €/site • Loyer 4 000 €/an)
  * - Financement : Dette Senior 80% / Fonds Propres 20%, 12 ans (Post-prêt 8 ans), taux 4,30% tout compris
  * - Modèle de revenus : Clean Horizon Scénario Central 20 ans (1 cycle/jour, rendement AC-AC 88%, dispo 98%, dégradation 1,37%/an, agrégateur 12%)
  * - TURPE 7 avec bonus stockage CRE (Délibération CRE 2025-227)
@@ -41,17 +41,49 @@ export const FARADAY_CONFIGS = {
     capacityKwh: 1044,
     capacityMwh: 1.044,
     nbArmoires: 4,
-    label: '500 kW / site',
-    shortLabel: '500 kW',
-    capexUnitTiers: 229000, // 229 000 € / site (Pour Compte Tiers HTA 20 kV)
+    label: '500 kW BT (2 × 250 kVA) / site',
+    shortLabel: '500 kW BT',
+    capexUnitTiers: 204000, // 204 000 € / site (Pour Compte Tiers • BT 2 × 250 kVA)
     loyerAn1Unit: 2000,     // 2 000 € / an / site sur 20 ans (+1,5%/an)
-    maintenanceAn1Unit: 1500,
-    turpeAn1Unit: 11664,    // TURPE 7 avec bonus stockage CRE (vs 15 318 € sans bonus)
-    turpeSansBonusUnit: 15318,
+    maintenanceAn1Unit: 1500, // 3 €/kW
+    turpeAn1Unit: 8420,     // TURPE 7 BT > 36 kVA C4 avec bonus stockage CRE (vs 11 058 € sans bonus)
+    turpeSansBonusUnit: 11058,
     cfeAnUnit: 1000,        // Exonérée An 1
     taxeFonciereAnUnit: 500,
-    architecture: '4 armoires BESS (125 kW / 261 kWh)',
-    raccordement: 'HTA / 20 kV Enedis (Poste livraison)',
+    architecture: '4 armoires BESS CESC Mercury 261 (125 kW / 261 kWh)',
+    raccordement: 'BT (2 × 250 kVA — 2 branchements C4 Enedis)',
+    capexBreakdown: {
+      origination: {
+        label: 'Origine & Développement',
+        pct: 9,
+        total: 17500,
+        items: [
+          { label: 'Sécurisation foncière', amount: 10000 },
+          { label: 'Urbanisme (DP)', amount: 600 },
+          { label: 'Huissier (Constat affichage)', amount: 600 },
+          { label: 'Géomètre', amount: 1800 },
+          { label: 'Notaire (Bail emphytéotique)', amount: 4500 },
+        ],
+      },
+      works: {
+        label: 'Travaux & Matériel',
+        pct: 79,
+        total: 161500,
+        items: [
+          { label: 'Batteries (4 arm. 125 kW CESC Mercury 261)', amount: 140000 },
+          { label: 'Génie Civil (Dalle béton < 20 m²)', amount: 6500 },
+          { label: 'Installation & Mise en service', amount: 15000 },
+        ],
+      },
+      grid: {
+        label: 'Raccordement Enedis BT',
+        pct: 12,
+        total: 25000,
+        items: [
+          { label: '2 branchements BT C4 × 12 500 € (50 k€/MW)', amount: 25000 },
+        ],
+      },
+    },
   },
   1000: {
     powerKw: 1000,
@@ -130,14 +162,14 @@ function calculateDiscountedPayback(initialInvestment, cashFlows, discountRate =
  * (Modèle Clean Horizon • Pour Compte Tiers • Avec Dette Senior 80/20 sur 12 ans à 4,30%)
  */
 export function computeFaradayModel({
-  powerKw = 1000,
-  nbSites = 25,
+  powerKw = 500,
+  nbSites = 26,
   overrides = {},
   includeStressTests = true,
 } = {}) {
   const tierKey = Number(powerKw) === 1000 ? 1000 : 500;
   const cfg = FARADAY_CONFIGS[tierKey];
-  const sitesCount = Math.max(1, Number(nbSites) || 25);
+  const sitesCount = Math.max(1, Number(nbSites) || 26);
   const scalePerSite = cfg.powerKw / 500; // 1 for 500 kW, 2 for 1 MW
   const totalScale = scalePerSite * sitesCount;
 
@@ -356,12 +388,15 @@ export function computeFaradayModel({
     };
 
     const turpeSansBonusLabel = new Intl.NumberFormat('fr-FR').format(cfg.turpeSansBonusUnit);
+    const turpeStressDesc = tierKey === 500
+      ? `5. Stress-Test Sans Bonus TURPE 7 (BT C4 standard ${turpeSansBonusLabel} €/site)`
+      : `5. Stress-Test Sans Bonus TURPE 7 (HTA standard ${turpeSansBonusLabel} €/site)`;
     stressTests = [
       runScenario('1. Cas de Base (Scénario Central Clean Horizon)', {}, true),
       runScenario('2. Cas Bas — Revenus Marché -15 %', { revenueFactor: 0.85 }),
       runScenario('3. Cas Haut — Revenus Marché +15 %', { revenueFactor: 1.15 }),
       runScenario('4. Stress-Test Vieillissement Batterie (2,00 % / an)', { batteryDegradation: 0.02 }),
-      runScenario(`5. Stress-Test Sans Bonus TURPE 7 (Tarif standard ${turpeSansBonusLabel} €/site)`, { turpeAn1Unit: cfg.turpeSansBonusUnit }),
+      runScenario(turpeStressDesc, { turpeAn1Unit: cfg.turpeSansBonusUnit }),
       runScenario('6. Stress-Test Commission Agrégateur à 15 % & OPEX +15 %', { aggregatorFeeRate: 0.15, opexFactor: 1.15 }),
       runScenario('7. Stress-Test Hausse Taux d\'Intérêt Bancaire (+100 bps)', { allInRatePct: allInRatePct + 1.0 }),
       runScenario('8. Stress Combiné Sévère (Revenus -15 % + Sans Bonus TURPE 7)', { revenueFactor: 0.85, turpeAn1Unit: cfg.turpeSansBonusUnit }),
@@ -418,10 +453,15 @@ export function computeFaradayModel({
     loyerAn1Total: loyerAn1Unit * sitesCount,
     caBrutAn1: y1.caBrut,
     caCorrigeAn1: y1.ca,
+    caUnitBrutAn1: Math.round(y1.caBrut / sitesCount),
+    caUnitCorrigeAn1: Math.round(y1.ca / sitesCount),
     opexAn1: y1.opex,
     ebitdaAn1: y1.ebitda,
     margeEbitdaAn1: y1.margeEbitda,
+    margeEbitdaMoy: totals20y.caCorrige > 0 ? (totals20y.ebitda / totals20y.caCorrige) * 100 : 0,
     ebitdaUnitAn1: Math.round(y1.ebitda / sitesCount),
+    paybackUnitAn1: y1.ebitda > 0 ? capexUnit / (y1.ebitda / sitesCount) : 0,
+    capexBreakdown: cfg.capexBreakdown || null,
     turpeAn1Total: y1.turpe7,
     turpeSansBonusTotal: cfg.turpeSansBonusUnit * sitesCount,
     turpeGainAn1,

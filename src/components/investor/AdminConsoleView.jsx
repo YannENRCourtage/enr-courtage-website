@@ -3100,7 +3100,7 @@ export default function AdminConsoleView({ initialTab = 'users', navSeq = 0, ini
                           <span className="text-sm font-black text-slate-900">Portefeuille FARADAY (BESS)</span>
                         </div>
                         <p className="text-xs text-slate-600 mt-1">
-                          25 sites HTA 20 kV • 25,0 MW (1 MW/site) • Clean Horizon 20 ans
+                          26 sites BT (2 × 250 kVA) • 13,0 MW (500 kW/site) • Clean Horizon 20 ans
                         </p>
                       </div>
                       <button
@@ -3122,37 +3122,25 @@ export default function AdminConsoleView({ initialTab = 'users', navSeq = 0, ini
 
                     <div className="grid grid-cols-2 gap-2 pt-2 border-t border-cyan-200/70 text-[11px]">
                       <label className="space-y-1">
-                        <span className="font-bold text-slate-600 block">CAPEX 1 MW (€)</span>
+                        <span className="font-bold text-slate-600 block">CAPEX 500 kW BT (€)</span>
+                        <input
+                          type="number"
+                          step="1000"
+                          value={portfolioSettings?.faraday?.capex500kW ?? 204000}
+                          onChange={(e) =>
+                            adminUpdatePortfolioSettings('faraday', { capex500kW: Number(e.target.value) || 204000 })
+                          }
+                          className="w-full px-2 py-1 rounded-lg bg-white border border-slate-300 font-bold text-slate-900"
+                        />
+                      </label>
+                      <label className="space-y-1">
+                        <span className="font-bold text-slate-600 block">CAPEX 1 MW HTA (€)</span>
                         <input
                           type="number"
                           step="1000"
                           value={portfolioSettings?.faraday?.capex1MW ?? 318300}
                           onChange={(e) =>
                             adminUpdatePortfolioSettings('faraday', { capex1MW: Number(e.target.value) || 318300 })
-                          }
-                          className="w-full px-2 py-1 rounded-lg bg-white border border-slate-300 font-bold text-slate-900"
-                        />
-                      </label>
-                      <label className="space-y-1">
-                        <span className="font-bold text-slate-600 block">CAPEX 500 kW (€)</span>
-                        <input
-                          type="number"
-                          step="1000"
-                          value={portfolioSettings?.faraday?.capex500kW ?? 229000}
-                          onChange={(e) =>
-                            adminUpdatePortfolioSettings('faraday', { capex500kW: Number(e.target.value) || 229000 })
-                          }
-                          className="w-full px-2 py-1 rounded-lg bg-white border border-slate-300 font-bold text-slate-900"
-                        />
-                      </label>
-                      <label className="space-y-1">
-                        <span className="font-bold text-slate-600 block">Loyer 1 MW (€/an)</span>
-                        <input
-                          type="number"
-                          step="250"
-                          value={portfolioSettings?.faraday?.loyer1MW ?? 4000}
-                          onChange={(e) =>
-                            adminUpdatePortfolioSettings('faraday', { loyer1MW: Number(e.target.value) || 4000 })
                           }
                           className="w-full px-2 py-1 rounded-lg bg-white border border-slate-300 font-bold text-slate-900"
                         />
@@ -3169,6 +3157,18 @@ export default function AdminConsoleView({ initialTab = 'users', navSeq = 0, ini
                           className="w-full px-2 py-1 rounded-lg bg-white border border-slate-300 font-bold text-slate-900"
                         />
                       </label>
+                      <label className="space-y-1">
+                        <span className="font-bold text-slate-600 block">Loyer 1 MW (€/an)</span>
+                        <input
+                          type="number"
+                          step="250"
+                          value={portfolioSettings?.faraday?.loyer1MW ?? 4000}
+                          onChange={(e) =>
+                            adminUpdatePortfolioSettings('faraday', { loyer1MW: Number(e.target.value) || 4000 })
+                          }
+                          className="w-full px-2 py-1 rounded-lg bg-white border border-slate-300 font-bold text-slate-900"
+                        />
+                      </label>
                     </div>
                   </div>
 
@@ -3181,7 +3181,7 @@ export default function AdminConsoleView({ initialTab = 'users', navSeq = 0, ini
                           <span className="text-sm font-black text-slate-900">Portefeuille EDISON (BESS)</span>
                         </div>
                         <p className="text-xs text-slate-600 mt-1">
-                          20 sites HTA 20 kV • 20,0 MW (1 MW/site) • Clean Horizon 20 ans
+                          20 sites BT (2 × 250 kVA) • 10,0 MW (500 kW/site) • Clean Horizon 20 ans
                         </p>
                       </div>
                       <button
@@ -3203,37 +3203,25 @@ export default function AdminConsoleView({ initialTab = 'users', navSeq = 0, ini
 
                     <div className="grid grid-cols-2 gap-2 pt-2 border-t border-indigo-200/70 text-[11px]">
                       <label className="space-y-1">
-                        <span className="font-bold text-slate-600 block">CAPEX 1 MW (€)</span>
+                        <span className="font-bold text-slate-600 block">CAPEX 500 kW BT (€)</span>
+                        <input
+                          type="number"
+                          step="1000"
+                          value={portfolioSettings?.edison?.capex500kW ?? 204000}
+                          onChange={(e) =>
+                            adminUpdatePortfolioSettings('edison', { capex500kW: Number(e.target.value) || 204000 })
+                          }
+                          className="w-full px-2 py-1 rounded-lg bg-white border border-slate-300 font-bold text-slate-900"
+                        />
+                      </label>
+                      <label className="space-y-1">
+                        <span className="font-bold text-slate-600 block">CAPEX 1 MW HTA (€)</span>
                         <input
                           type="number"
                           step="1000"
                           value={portfolioSettings?.edison?.capex1MW ?? 318300}
                           onChange={(e) =>
                             adminUpdatePortfolioSettings('edison', { capex1MW: Number(e.target.value) || 318300 })
-                          }
-                          className="w-full px-2 py-1 rounded-lg bg-white border border-slate-300 font-bold text-slate-900"
-                        />
-                      </label>
-                      <label className="space-y-1">
-                        <span className="font-bold text-slate-600 block">CAPEX 500 kW (€)</span>
-                        <input
-                          type="number"
-                          step="1000"
-                          value={portfolioSettings?.edison?.capex500kW ?? 229000}
-                          onChange={(e) =>
-                            adminUpdatePortfolioSettings('edison', { capex500kW: Number(e.target.value) || 229000 })
-                          }
-                          className="w-full px-2 py-1 rounded-lg bg-white border border-slate-300 font-bold text-slate-900"
-                        />
-                      </label>
-                      <label className="space-y-1">
-                        <span className="font-bold text-slate-600 block">Loyer 1 MW (€/an)</span>
-                        <input
-                          type="number"
-                          step="250"
-                          value={portfolioSettings?.edison?.loyer1MW ?? 4000}
-                          onChange={(e) =>
-                            adminUpdatePortfolioSettings('edison', { loyer1MW: Number(e.target.value) || 4000 })
                           }
                           className="w-full px-2 py-1 rounded-lg bg-white border border-slate-300 font-bold text-slate-900"
                         />
@@ -3246,6 +3234,18 @@ export default function AdminConsoleView({ initialTab = 'users', navSeq = 0, ini
                           value={portfolioSettings?.edison?.loyer500kW ?? 2000}
                           onChange={(e) =>
                             adminUpdatePortfolioSettings('edison', { loyer500kW: Number(e.target.value) || 2000 })
+                          }
+                          className="w-full px-2 py-1 rounded-lg bg-white border border-slate-300 font-bold text-slate-900"
+                        />
+                      </label>
+                      <label className="space-y-1">
+                        <span className="font-bold text-slate-600 block">Loyer 1 MW (€/an)</span>
+                        <input
+                          type="number"
+                          step="250"
+                          value={portfolioSettings?.edison?.loyer1MW ?? 4000}
+                          onChange={(e) =>
+                            adminUpdatePortfolioSettings('edison', { loyer1MW: Number(e.target.value) || 4000 })
                           }
                           className="w-full px-2 py-1 rounded-lg bg-white border border-slate-300 font-bold text-slate-900"
                         />
@@ -3277,7 +3277,7 @@ export default function AdminConsoleView({ initialTab = 'users', navSeq = 0, ini
                   <div className="flex items-center gap-2">
                     <span className="w-3 h-3 rounded-full bg-cyan-600"></span>
                     <h3 className="text-base font-black text-[#0b192c]">
-                      Portefeuille FARADAY — Stockage Batteries Autonome (BESS 25,0 MW • 25 sites × 1 MW)
+                      Portefeuille FARADAY — Stockage Batteries Autonome (BESS 13,0 MW • 26 sites × 500 kW BT)
                     </h3>
                   </div>
                 </div>
@@ -3293,7 +3293,7 @@ export default function AdminConsoleView({ initialTab = 'users', navSeq = 0, ini
                   <div className="flex items-center gap-2">
                     <span className="w-3 h-3 rounded-full bg-indigo-600"></span>
                     <h3 className="text-base font-black text-[#0b192c]">
-                      Portefeuille EDISON — Stockage Batteries Autonome (BESS 20,0 MW • 20 sites × 1 MW)
+                      Portefeuille EDISON — Stockage Batteries Autonome (BESS 10,0 MW • 20 sites × 500 kW BT)
                     </h3>
                   </div>
                 </div>

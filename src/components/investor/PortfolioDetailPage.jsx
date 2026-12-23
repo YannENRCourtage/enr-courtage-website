@@ -73,9 +73,9 @@ const pillarIconMap = {
    FORMATTEUR MONÉTAIRE
    ================================================================ */
 const fmtEur = (v) => {
-  if (v >= 1_000_000) return `${(v / 1_000_000).toFixed(1).replace('.', ',')} M€`;
-  if (v >= 1_000) return `${Math.round(v / 1_000)} k€`;
-  return `${v} €`;
+  if (Math.abs(v) >= 1_000_000) return `${(v / 1_000_000).toFixed(2).replace('.', ',')} M€`;
+  if (Math.abs(v) >= 1_000) return `${Math.round(v / 1_000)} k€`;
+  return `${Math.round(v)} €`;
 };
 
 /* ================================================================
@@ -110,11 +110,13 @@ export default function PortfolioDetailPage() {
   const [isNdaModalOpen, setIsNdaModalOpen] = useState(false);
   const [isContactModalOpen, setIsContactModalOpen] = useState(false);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
-  const [bessPowerKw, setBessPowerKw] = useState(1000); // Option 1 (Défaut) : 1000 kW (1 MW) | Option 2 : 500 kW
+  const [bessPowerKw, setBessPowerKw] = useState(500); // Option 1 (Référence) : 500 kW BT (2×250 kVA) | Option 2 : 1 MW HTA 20 kV
+  const [showDetailedPnl, setShowDetailedPnl] = useState(false);
 
   React.useEffect(() => {
     setSelectedSiteIds([]);
-    setBessPowerKw(1000);
+    setBessPowerKw(500);
+    setShowDetailedPnl(false);
   }, [id]);
 
   const isPv = portfolio?.type === 'PV';
@@ -151,12 +153,12 @@ export default function PortfolioDetailPage() {
     return allSitesCombined.filter((s) => !currentSold.includes(Number(s.id)) && !s.isSold);
   }, [allSitesCombined, currentSold]);
 
-  // Modèle financier Clean Horizon temps réel pour BESS (FARADAY & EDISON — 1 MW par défaut vs 500 kW • Dette Senior 80/20)
+  // Modèle financier Clean Horizon temps réel pour BESS (FARADAY & EDISON — 500 kW BT par défaut vs 1 MW HTA • Dette Senior 80/20)
   const bessModel = useMemo(() => {
     if (!isBess) return null;
     const pSet = portfolioSettings?.[portfolioKey] || {};
     const overrides = {
-      capexUnit: bessPowerKw === 1000 ? (pSet.capex1MW ?? 318300) : (pSet.capex500kW ?? 229000),
+      capexUnit: bessPowerKw === 1000 ? (pSet.capex1MW ?? 318300) : (pSet.capex500kW ?? 204000),
       loyerAn1Unit: bessPowerKw === 1000 ? (pSet.loyer1MW ?? 4000) : (pSet.loyer500kW ?? 2000),
       debtSharePct: pSet.debtSharePct ?? 80,
       loanYears: pSet.loanYears ?? 12,
@@ -164,45 +166,56 @@ export default function PortfolioDetailPage() {
     };
     return computeFaradayModel({
       powerKw: bessPowerKw,
-      nbSites: Math.max(1, activeAvailableSites.length || (isEdison ? 20 : 25)),
+      nbSites: Math.max(1, activeAvailableSites.length || (isEdison ? 20 : 26)),
       overrides,
     });
   }, [isBess, portfolioKey, isEdison, bessPowerKw, activeAvailableSites.length, portfolioSettings]);
 
-  // Enrichissement dynamique des sites BESS selon le choix 1 MW vs 500 kW
+  // Enrichissement dynamique des sites BESS selon le choix 500 kW BT vs 1 MW HTA
   const displaySites = useMemo(() => {
     if (!isBess || !bessModel) return activeAvailableSites;
     const fmtNum = (n) => `${new Intl.NumberFormat('fr-FR').format(Math.round(n))} €`;
+    const tensionStr = bessModel.powerKw === 1000 ? 'HTA 20 kV' : 'BT (2 × 250 kVA)';
+    const typeStr = bessModel.powerKw === 1000 ? 'BESS 8×125 kW • HTA 20 kV' : 'BESS 4×125 kW • BT (2 × 250 kVA)';
     return activeAvailableSites.map((s) => ({
       ...s,
       kw: bessModel.powerKw,
       kwh: bessModel.capacityKwh,
       loyer: bessModel.loyerAn1Unit,
       capexUnit: bessModel.capexUnit,
+      caAn1: bessModel.caUnitCorrigeAn1,
       ebitda: fmtNum(bessModel.ebitdaUnitAn1),
-      payback: `${bessModel.paybackSimple.toFixed(1).replace('.', ',')} ans`,
-      type: `BESS ${bessModel.nbArmoires}×125 kW • HTA 20 kV`,
+      payback: `${bessModel.paybackUnitAn1.toFixed(1).replace('.', ',')} ans`,
+      tension: tensionStr,
+      type: typeStr,
     }));
   }, [isBess, bessModel, activeAvailableSites]);
 
   const tableSites = useMemo(() => {
     if (!isBess || !bessModel) return portfolio?.sites || [];
     const fmtNum = (n) => `${new Intl.NumberFormat('fr-FR').format(Math.round(n))} €`;
+    const tensionStr = bessModel.powerKw === 1000 ? 'HTA 20 kV' : 'BT (2 × 250 kVA)';
+    const typeStr = bessModel.powerKw === 1000 ? 'BESS 8×125 kW • HTA 20 kV' : 'BESS 4×125 kW • BT (2 × 250 kVA)';
     return (portfolio?.sites || []).map((s) => ({
       ...s,
       kw: bessModel.powerKw,
       kwh: bessModel.capacityKwh,
       loyer: bessModel.loyerAn1Unit,
       capexUnit: bessModel.capexUnit,
+      caAn1: bessModel.caUnitCorrigeAn1,
       ebitda: fmtNum(bessModel.ebitdaUnitAn1),
-      payback: `${bessModel.paybackSimple.toFixed(1).replace('.', ',')} ans`,
-      type: `BESS ${bessModel.nbArmoires}×125 kW • HTA 20 kV`,
+      payback: `${bessModel.paybackUnitAn1.toFixed(1).replace('.', ',')} ans`,
+      tension: tensionStr,
+      type: typeStr,
     }));
   }, [isBess, bessModel, portfolio?.sites]);
 
   const displaySitesCount = activeAvailableSites.length;
   const creZoneSitesCount = useMemo(() => {
-    return activeAvailableSites.filter((s) => String(s.zoneCre || '').toLowerCase().includes('poche')).length;
+    return activeAvailableSites.filter((s) => {
+      const z = String(s.zoneCre || '').toLowerCase();
+      return z.includes('poche') && !z.includes('hors poche') && !z.includes('standard');
+    }).length;
   }, [activeAvailableSites]);
   const totalStations = useMemo(() => {
     return activeAvailableSites.reduce((sum, s) => sum + (Number(s.stationsCount) || 1), 0);
@@ -220,7 +233,7 @@ export default function PortfolioDetailPage() {
     } else if (isBess && bessModel) {
       const formatted = `${bessModel.totalPowerMw.toFixed(1).replace('.', ',')} MW`;
       const capStr = `${bessModel.totalCapacityMwh.toFixed(2).replace('.', ',')} MWh`;
-      const sub = `${displaySitesCount} sites sécurisés • ${capStr} (${bessPowerKw === 1000 ? '1 MW' : '500 kW'}/site)`;
+      const sub = `${displaySitesCount} sites sécurisés • ${capStr} (${bessPowerKw === 1000 ? '1 MW HTA' : '500 kW BT'}/site)`;
       return { displayPower: formatted, displayPowerSub: sub, powerRatio: 1 };
     } else {
       const basePowerKw = 14500;
@@ -340,12 +353,17 @@ export default function PortfolioDetailPage() {
       const fmtInt = (n) => new Intl.NumberFormat('fr-FR').format(Math.round(n));
       return [
         { label: 'Typologie & Raccordement', value: `BESS Stand-Alone • ${m.raccordement}` },
-        { label: 'Nombre de sites sécurisés', value: `${m.nbSites} sites (Grand Sud-Ouest / Nouvelle-Aquitaine & Occitanie)` },
-        { label: 'Puissance unitaire / globale', value: `${m.powerKw === 1000 ? '1 MW (1 000 kW)' : '500 kW'} / site → ${m.totalPowerMw.toFixed(1).replace('.', ',')} MW` },
+        { label: 'Nombre de sites sécurisés', value: `${m.nbSites} sites (${creZoneSitesCount}/${m.nbSites} en poche CRE 2025-227)` },
+        { label: 'Puissance unitaire / globale', value: `${m.powerKw === 1000 ? '1 MW (1 000 kW)' : '500 kW BT (2 × 250 kVA)'} / site → ${m.totalPowerMw.toFixed(1).replace('.', ',')} MW` },
         { label: 'Capacité stockage (2h)', value: `${fmtInt(m.capacityKwh)} kWh / site → ${m.totalCapacityMwh.toFixed(2).replace('.', ',')} MWh` },
         { label: 'Architecture matérielle', value: m.architecture },
         { label: 'Loyer foncier bailleur (20 ans)', value: `${fmtInt(m.loyerAn1Unit)} €/an/site (${fmtInt(m.loyerAn1Total)} €/an An 1, +1,5%/an)` },
-        { label: 'CAPEX Consolidé', value: `${fmtInt(m.capexUnit)} €/site (${fmtEur(m.capexTotal)} consolidé)` },
+        {
+          label: 'CAPEX Consolidé (Compte Tiers)',
+          value: m.capexBreakdown
+            ? `${fmtInt(m.capexUnit)} €/site (Orig. 17,5 k€ + Mat./Trav. 161,5 k€ + Enedis BT 25 k€) → ${fmtEur(m.capexTotal)}`
+            : `${fmtInt(m.capexUnit)} €/site (${fmtEur(m.capexTotal)} consolidé)`,
+        },
         { label: 'Financement Dette Senior', value: `${m.debtSharePct}% Dette (${fmtEur(m.detteInitiale)}) • ${m.loanYears} ans @ ${m.allInRatePct.toFixed(2).replace('.', ',')}%` },
         { label: 'Hypothèses Clean Horizon', value: '1 cycle/j • Rend. 88% • Dispo 98% • Dégr. 1,37%/an • Agrég. 12%' },
         { label: 'Régime Réseau TURPE 7', value: `Bonus Stockage CRE 2025-227 (Gain +${fmtInt(m.turpeGainAn1)} €/an)` },
@@ -390,14 +408,14 @@ export default function PortfolioDetailPage() {
             gain: `+${fmtInt(m.turpeGainAn1 * 0.62)} € / an`,
           },
           {
-            component: 'Bonus Stockage Zones Signal-Prix HTA (CRE 2025-227)',
-            oldRegime: 'Tarification HTA1 uniforme sans signal-prix',
-            newRegime: `Abattement poche soutirage/injection (${creZoneSitesCount}/${m.nbSites} sites en poche CRE)`,
+            component: 'Bonus Stockage Zones Signal-Prix (CRE 2025-227)',
+            oldRegime: m.powerKw === 1000 ? 'Tarification HTA1 uniforme sans signal-prix' : 'Tarification BT C4 standard (11 058 €/site)',
+            newRegime: `${m.powerKw === 1000 ? 'Abattement HTA' : 'Bonus CRE BT C4 (8 420 €/site)'} (${creZoneSitesCount}/${m.nbSites} sites en poche CRE)`,
             gain: `+${fmtInt(m.turpeGainAn1 * 0.38)} € / an`,
           },
         ],
         total: {
-          label: `TOTAL FACTURE TURPE 7 (${m.nbSites} SITES • ${m.powerKw === 1000 ? '1 MW' : '500 kW'})`,
+          label: `TOTAL FACTURE TURPE 7 (${m.nbSites} SITES • ${m.powerKw === 1000 ? '1 MW HTA' : '500 kW BT'})`,
           oldTotal: `${fmtInt(m.turpeSansBonusTotal)} € / an`,
           newTotal: `${fmtInt(m.turpeAn1Total)} € / an (-${reductionPct}%)`,
           gain: `+${fmtInt(m.turpeGainAn1)} € / an`,
@@ -636,23 +654,23 @@ export default function PortfolioDetailPage() {
           </section>
 
           {/* ============================================================= */}
-          {/* SECTION 1b — SÉLECTEUR INTERACTIF 1 MW (OPTION 1) vs 500 kW   */}
+          {/* SECTION 1b — SÉLECTEUR INTERACTIF 500 kW BT vs 1 MW HTA       */}
           {/* ============================================================= */}
           {isBess && bessModel && (() => {
             const pSet = portfolioSettings?.[portfolioKey] || {};
+            const capex500KwUnit = pSet.capex500kW ?? 204000;
             const capex1MwUnit = pSet.capex1MW ?? 318300;
-            const capex500KwUnit = pSet.capex500kW ?? 229000;
-            const loyer1MwUnit = pSet.loyer1MW ?? 4000;
             const loyer500KwUnit = pSet.loyer500kW ?? 2000;
-            const nSites = Math.max(1, displaySitesCount || (isEdison ? 20 : 25));
-            const mw1 = (nSites * 1.0).toFixed(1).replace('.', ',');
-            const mwh1 = (nSites * 2.088).toFixed(2).replace('.', ',');
-            const capex1Total = ((nSites * capex1MwUnit) / 1_000_000).toFixed(2).replace('.', ',');
-            const loyer1TotalK = Math.round((nSites * loyer1MwUnit) / 1000);
+            const loyer1MwUnit = pSet.loyer1MW ?? 4000;
+            const nSites = Math.max(1, displaySitesCount || (isEdison ? 20 : 26));
             const mw500 = (nSites * 0.5).toFixed(1).replace('.', ',');
             const mwh500 = (nSites * 1.044).toFixed(2).replace('.', ',');
             const capex500Total = ((nSites * capex500KwUnit) / 1_000_000).toFixed(2).replace('.', ',');
             const loyer500TotalK = Math.round((nSites * loyer500KwUnit) / 1000);
+            const mw1 = (nSites * 1.0).toFixed(1).replace('.', ',');
+            const mwh1 = (nSites * 2.088).toFixed(2).replace('.', ',');
+            const capex1Total = ((nSites * capex1MwUnit) / 1_000_000).toFixed(2).replace('.', ',');
+            const loyer1TotalK = Math.round((nSites * loyer1MwUnit) / 1000);
             const fmtInt = (v) => new Intl.NumberFormat('fr-FR').format(Math.round(v));
 
             return (
@@ -678,73 +696,73 @@ export default function PortfolioDetailPage() {
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                    {/* OPTION 1 (DÉFAUT) : 1 MW / SITE */}
-                    <button
-                      type="button"
-                      onClick={() => setBessPowerKw(1000)}
-                      className={`text-left p-4 rounded-2xl border-2 transition-all cursor-pointer flex items-start justify-between gap-3 ${
-                        bessPowerKw === 1000
-                          ? 'bg-cyan-500/15 border-cyan-400 shadow-lg shadow-cyan-500/15 ring-2 ring-cyan-400/30'
-                          : 'bg-white/5 border-white/10 hover:bg-white/10 hover:border-white/25'
-                      }`}
-                    >
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-2">
-                          <span className={`px-2 py-0.5 rounded-md text-[10px] font-black uppercase ${
-                            bessPowerKw === 1000 ? 'bg-cyan-400 text-slate-950' : 'bg-white/10 text-slate-300'
-                          }`}>
-                            Option 1 — Référence
-                          </span>
-                          <span className="text-sm sm:text-base font-black text-white">
-                            Configuration 1 MW / site
-                          </span>
-                        </div>
-                        <p className="text-xs text-slate-300 font-medium">
-                          {mw1} MW total • {mwh1} MWh (8 armoires BESS / site) • Loyer {fmtInt(loyer1MwUnit)} €/an/site ({loyer1TotalK} k€/an)
-                        </p>
-                        <p className="text-[11px] text-cyan-300 font-bold">
-                          CAPEX Consolidé : {fmtInt(capex1MwUnit)} €/site ({capex1Total} M€ sur {nSites} sites)
-                        </p>
-                      </div>
-                      <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 mt-1 ${
-                        bessPowerKw === 1000 ? 'border-cyan-400 bg-cyan-400 text-slate-950' : 'border-slate-500'
-                      }`}>
-                        {bessPowerKw === 1000 && <CheckCircle2 className="w-3.5 h-3.5" />}
-                      </div>
-                    </button>
-
-                    {/* OPTION 2 : 500 kW / SITE */}
+                    {/* OPTION 1 (RÉFÉRENCE) : 500 kW BT (2 × 250 kVA) / SITE */}
                     <button
                       type="button"
                       onClick={() => setBessPowerKw(500)}
                       className={`text-left p-4 rounded-2xl border-2 transition-all cursor-pointer flex items-start justify-between gap-3 ${
                         bessPowerKw === 500
+                          ? 'bg-cyan-500/15 border-cyan-400 shadow-lg shadow-cyan-500/15 ring-2 ring-cyan-400/30'
+                          : 'bg-white/5 border-white/10 hover:bg-white/10 hover:border-white/25'
+                      }`}
+                    >
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className={`px-2 py-0.5 rounded-md text-[10px] font-black uppercase ${
+                            bessPowerKw === 500 ? 'bg-cyan-400 text-slate-950' : 'bg-white/10 text-slate-300'
+                          }`}>
+                            Option 1 — Référence (BT)
+                          </span>
+                          <span className="text-sm sm:text-base font-black text-white">
+                            Configuration 500 kW BT / site
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-300 font-medium">
+                          {mw500} MW total • {mwh500} MWh (4 armoires CESC Mercury 261) • 2 × 250 kVA • Loyer {fmtInt(loyer500KwUnit)} €/an ({loyer500TotalK} k€/an)
+                        </p>
+                        <p className="text-[11px] text-cyan-300 font-bold">
+                          CAPEX Consolidé : {fmtInt(capex500KwUnit)} €/site ({capex500Total} M€ sur {nSites} sites)
+                        </p>
+                      </div>
+                      <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 mt-1 ${
+                        bessPowerKw === 500 ? 'border-cyan-400 bg-cyan-400 text-slate-950' : 'border-slate-500'
+                      }`}>
+                        {bessPowerKw === 500 && <CheckCircle2 className="w-3.5 h-3.5" />}
+                      </div>
+                    </button>
+
+                    {/* OPTION 2 (EXTENSION HTA) : 1 MW HTA 20 kV / SITE */}
+                    <button
+                      type="button"
+                      onClick={() => setBessPowerKw(1000)}
+                      className={`text-left p-4 rounded-2xl border-2 transition-all cursor-pointer flex items-start justify-between gap-3 ${
+                        bessPowerKw === 1000
                           ? 'bg-indigo-500/20 border-indigo-400 shadow-lg shadow-indigo-500/20 ring-2 ring-indigo-400/30'
                           : 'bg-white/5 border-white/10 hover:bg-white/10 hover:border-white/25'
                       }`}
                     >
                       <div className="space-y-1">
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 flex-wrap">
                           <span className={`px-2 py-0.5 rounded-md text-[10px] font-black uppercase ${
-                            bessPowerKw === 500 ? 'bg-indigo-400 text-slate-950' : 'bg-white/10 text-slate-300'
+                            bessPowerKw === 1000 ? 'bg-indigo-400 text-slate-950' : 'bg-white/10 text-slate-300'
                           }`}>
-                            Option 2 — Réduite
+                            Option 2 — Extension HTA 20 kV
                           </span>
                           <span className="text-sm sm:text-base font-black text-white">
-                            Configuration 500 kW / site
+                            Configuration 1 MW HTA / site
                           </span>
                         </div>
                         <p className="text-xs text-slate-300 font-medium">
-                          {mw500} MW total • {mwh500} MWh (4 armoires BESS / site) • Loyer {fmtInt(loyer500KwUnit)} €/an/site ({loyer500TotalK} k€/an)
+                          {mw1} MW total • {mwh1} MWh (8 armoires BESS / site) • Loyer {fmtInt(loyer1MwUnit)} €/an/site ({loyer1TotalK} k€/an)
                         </p>
                         <p className="text-[11px] text-indigo-300 font-bold">
-                          CAPEX Consolidé : {fmtInt(capex500KwUnit)} €/site ({capex500Total} M€ sur {nSites} sites)
+                          CAPEX Consolidé : {fmtInt(capex1MwUnit)} €/site ({capex1Total} M€ sur {nSites} sites)
                         </p>
                       </div>
                       <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 mt-1 ${
-                        bessPowerKw === 500 ? 'border-indigo-400 bg-indigo-400 text-slate-950' : 'border-slate-500'
+                        bessPowerKw === 1000 ? 'border-indigo-400 bg-indigo-400 text-slate-950' : 'border-slate-500'
                       }`}>
-                        {bessPowerKw === 500 && <CheckCircle2 className="w-3.5 h-3.5" />}
+                        {bessPowerKw === 1000 && <CheckCircle2 className="w-3.5 h-3.5" />}
                       </div>
                     </button>
                   </div>
@@ -772,7 +790,7 @@ export default function PortfolioDetailPage() {
                     <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 shadow-2xs">
                       {isPv
                         ? 'Audit certifié au 30 septembre 2026'
-                        : `Clean Horizon 20 ans • ${portfolioDisplayName} (${bessPowerKw === 1000 ? '1 MW' : '500 kW'}/site)`}
+                        : `Clean Horizon 20 ans • ${portfolioDisplayName} (${bessPowerKw === 1000 ? '1 MW HTA' : '500 kW BT'}/site)`}
                     </span>
                   </div>
                 </div>
@@ -943,7 +961,7 @@ export default function PortfolioDetailPage() {
                         <h3 className="text-lg font-black text-[#0b192c] mt-1">
                           {isPv
                             ? 'Spécifications de la Toiture Type'
-                            : `Station Type ${portfolioDisplayName} — ${bessPowerKw === 1000 ? '1 MW / 2 088 kWh' : '500 kW / 1 044 kWh'}`}
+                            : `Station Type ${portfolioDisplayName} — ${bessPowerKw === 1000 ? '1 MW HTA / 2 088 kWh' : '500 kW BT (2×250 kVA) / 1 044 kWh'}`}
                         </h3>
                       </div>
                     </div>
@@ -1007,7 +1025,7 @@ export default function PortfolioDetailPage() {
                   CARTOGRAPHIE & IMPLANTATIONS GÉORÉFÉRENCÉES
                 </div>
                 <h2 className="text-xl sm:text-2xl font-black text-[#0b192c] mt-1 tracking-tight">
-                  Maillage Territorial des {isPv ? `${displaySitesCount} Centrales PV` : `${totalStations} Stations BESS (${displaySitesCount} Projets)`} (Nouvelle-Aquitaine & Occitanie)
+                  Maillage Territorial des {isPv ? `${displaySitesCount} Centrales PV` : `${totalStations} Sites BESS`} ({isEdison ? 'Grand Sud-Ouest & Territoires France' : 'Nouvelle-Aquitaine & Occitanie'})
                 </h2>
               </div>
 
@@ -1195,6 +1213,231 @@ export default function PortfolioDetailPage() {
                     ))}
                   </div>
                 )}
+
+                {/* Synthèse Bancaire Prêteur Consolidée (4 cartes) + Ventilation CAPEX + P&L 20 ans dépliable */}
+                {isBess && bessModel && (() => {
+                  const fmtInt = (n) => new Intl.NumberFormat('fr-FR').format(Math.round(n));
+                  const bd = bessModel.capexBreakdown;
+                  return (
+                    <div className="space-y-6">
+                      {/* Synthèse Bancaire Prêteur Consolidée */}
+                      <div className="bg-white border border-slate-200 rounded-3xl p-6 sm:p-7 shadow-sm space-y-4">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                            <h3 className="text-sm sm:text-base font-black text-[#0b192c] uppercase tracking-wider">
+                              Synthèse Bancaire Prêteur Consolidée — Portefeuille {portfolioDisplayName} ({bessModel.nbSites} sites)
+                            </h3>
+                          </div>
+                          <span className="text-[11px] font-bold text-slate-500">
+                            Horizon 20 ans • Pour Compte Tiers ({bessModel.powerKw === 1000 ? '1 MW HTA' : '500 kW BT 2×250 kVA'})
+                          </span>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 text-xs">
+                          {/* 1. Structure & Dette */}
+                          <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                            <div className="text-[10px] font-black uppercase tracking-wider text-blue-700">1. Structure &amp; Dette</div>
+                            <div className="space-y-1.5">
+                              <div className="flex justify-between"><span className="text-slate-600">CAPEX Total :</span><span className="font-mono font-black text-slate-900">{fmtInt(bessModel.capexTotal)} €</span></div>
+                              <div className="flex justify-between"><span className="text-slate-600">Dette senior ({bessModel.debtSharePct}%) :</span><span className="font-mono font-bold text-blue-700">{fmtInt(bessModel.detteInitiale)} €</span></div>
+                              <div className="flex justify-between"><span className="text-slate-600">Fonds propres ({100 - bessModel.debtSharePct}%) :</span><span className="font-mono font-bold text-slate-900">{fmtInt(bessModel.fondsPropres)} €</span></div>
+                              <div className="flex justify-between"><span className="text-slate-600">Taux tout compris :</span><span className="font-mono font-bold text-slate-900">{bessModel.allInRatePct.toFixed(2).replace('.', ',')} %</span></div>
+                              <div className="flex justify-between pt-1.5 border-t border-slate-200"><span className="text-slate-500">Durée prêt : <strong>{bessModel.loanYears} ans</strong></span><span className="text-emerald-700 font-bold">Post-prêt : {bessModel.postLoanYears} ans</span></div>
+                            </div>
+                          </div>
+
+                          {/* 2. Exploitation (20 ans) */}
+                          <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                            <div className="text-[10px] font-black uppercase tracking-wider text-blue-700">2. Exploitation (20 ans)</div>
+                            <div className="space-y-1.5">
+                              <div className="flex justify-between"><span className="text-slate-600">Revenus corrigés :</span><span className="font-mono font-black text-slate-900">{fmtInt(bessModel.totals20y.caCorrige)} €</span></div>
+                              <div className="flex justify-between"><span className="text-slate-600">EBITDA cumulé :</span><span className="font-mono font-bold text-slate-900">{fmtInt(bessModel.totals20y.ebitda)} €</span></div>
+                              <div className="flex justify-between"><span className="text-slate-600">Résultat net après IS :</span><span className="font-mono font-bold text-slate-900">{fmtInt(bessModel.totals20y.resultatNet)} €</span></div>
+                              <div className="flex justify-between"><span className="text-slate-600">Trésorerie post-prêt :</span><span className="font-mono font-bold text-emerald-700">{fmtInt(bessModel.totals20y.tresoreriePostPret)} €</span></div>
+                              <div className="flex justify-between pt-1.5 border-t border-slate-200"><span className="text-slate-500">Marge EBITDA moy. :</span><span className="font-mono font-black text-slate-900">{bessModel.margeEbitdaMoy.toFixed(1).replace('.', ',')} %</span></div>
+                            </div>
+                          </div>
+
+                          {/* 3. Ratios Bancaires */}
+                          <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                            <div className="text-[10px] font-black uppercase tracking-wider text-blue-700">3. Ratios Bancaires</div>
+                            <div className="space-y-1.5">
+                              <div className="flex justify-between items-center"><span className="text-slate-600">DSCR Minimum :</span><span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-mono font-black">{bessModel.dscrMin.toFixed(2).replace('.', ',')}x</span></div>
+                              <div className="flex justify-between"><span className="text-slate-600">DSCR Moyen :</span><span className="font-mono font-bold text-slate-900">{bessModel.dscrMoyen.toFixed(2).replace('.', ',')}x</span></div>
+                              <div className="flex justify-between"><span className="text-slate-600">ICR Minimum :</span><span className="font-mono font-bold text-slate-900">{bessModel.icrMin.toFixed(2).replace('.', ',')}x</span></div>
+                              <div className="flex justify-between"><span className="text-slate-600">LLCR (@{bessModel.allInRatePct.toFixed(1).replace('.', ',')} %) :</span><span className="font-mono font-bold text-slate-900">{bessModel.llcr.toFixed(2).replace('.', ',')}x</span></div>
+                              <div className="flex justify-between pt-1.5 border-t border-slate-200"><span className="text-slate-500">PLCR (20 ans) :</span><span className="font-mono font-black text-slate-900">{bessModel.plcr.toFixed(2).replace('.', ',')}x</span></div>
+                            </div>
+                          </div>
+
+                          {/* 4. Rentabilité & TRI */}
+                          <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                            <div className="text-[10px] font-black uppercase tracking-wider text-blue-700">4. Rentabilité &amp; TRI</div>
+                            <div className="space-y-1.5">
+                              <div className="flex justify-between"><span className="text-slate-600">TRI Projet (non levier) :</span><span className="font-mono font-black text-blue-700">{bessModel.triProjet.toFixed(1).replace('.', ',')} %</span></div>
+                              <div className="flex justify-between"><span className="text-slate-600">VAN Projet (@7,0 %) :</span><span className="font-mono font-bold text-slate-900">{fmtInt(bessModel.vanProjet)} €</span></div>
+                              <div className="flex justify-between"><span className="text-slate-600">Payback actualisé :</span><span className="font-mono font-bold text-amber-700">{bessModel.paybackActualise.toFixed(1).replace('.', ',')} ans</span></div>
+                              <div className="flex justify-between"><span className="text-slate-600">TRI Fonds Propres :</span><span className="font-mono font-black text-blue-700">{bessModel.triEquity.toFixed(1).replace('.', ',')} %</span></div>
+                              <div className="flex justify-between pt-1.5 border-t border-slate-200"><span className="text-slate-500">VAN Fonds Propres :</span><span className="font-mono font-black text-emerald-700">{fmtInt(bessModel.vanEquity)} €</span></div>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Bouton dépliable P&L 20 ans */}
+                        <div className="pt-2 border-t border-slate-100">
+                          <button
+                            type="button"
+                            onClick={() => setShowDetailedPnl((v) => !v)}
+                            className="w-full sm:w-auto px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-black transition flex items-center justify-center gap-2 cursor-pointer border border-slate-200"
+                          >
+                            <TableProperties className="w-3.5 h-3.5 text-blue-700" />
+                            <span>{showDetailedPnl ? 'Masquer le compte de résultat détaillé 20 ans' : 'Afficher le compte de résultat détaillé 20 ans (2027-2046)'}</span>
+                            <ChevronDown className={`w-3.5 h-3.5 transition-transform ${showDetailedPnl ? 'rotate-180' : ''}`} />
+                          </button>
+
+                          {showDetailedPnl && (
+                            <div className="mt-4 overflow-x-auto rounded-2xl border border-slate-200">
+                              <table className="w-full text-right text-xs">
+                                <thead className="text-[10px] uppercase tracking-wider text-white bg-[#0b192c] font-black">
+                                  <tr>
+                                    <th className="py-2.5 px-3 text-left">Année</th>
+                                    <th className="py-2.5 px-3">CA Corrigé</th>
+                                    <th className="py-2.5 px-3">OPEX</th>
+                                    <th className="py-2.5 px-3">EBITDA</th>
+                                    <th className="py-2.5 px-3">Service Dette</th>
+                                    <th className="py-2.5 px-3">Cash-Flow Net</th>
+                                    <th className="py-2.5 px-3">Cumul Trésorerie</th>
+                                    <th className="py-2.5 px-3 text-center">DSCR</th>
+                                  </tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-100 font-mono">
+                                  {bessModel.rows.map((r) => (
+                                    <tr key={r.year} className="hover:bg-slate-50 transition">
+                                      <td className="py-2 px-3 text-left font-sans font-bold text-slate-900 whitespace-nowrap">An {r.yearIndex} ({r.year})</td>
+                                      <td className="py-2 px-3 text-slate-800 whitespace-nowrap">{fmtInt(r.ca)} €</td>
+                                      <td className="py-2 px-3 text-rose-700 whitespace-nowrap">-{fmtInt(r.opex)} €</td>
+                                      <td className="py-2 px-3 font-bold text-emerald-700 whitespace-nowrap">{fmtInt(r.ebitda)} €</td>
+                                      <td className="py-2 px-3 text-slate-600 whitespace-nowrap">{r.dette > 0 ? `${fmtInt(r.dette)} €` : '—'}</td>
+                                      <td className="py-2 px-3 font-bold text-blue-700 whitespace-nowrap">{fmtInt(r.cashflow)} €</td>
+                                      <td className="py-2 px-3 font-black text-slate-900 whitespace-nowrap">{fmtInt(r.cumul)} €</td>
+                                      <td className="py-2 px-3 text-center whitespace-nowrap">
+                                        {r.dscr !== null ? (
+                                          <span className={`px-1.5 py-0.5 rounded text-[10px] font-black ${r.dscr >= 1.2 ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>
+                                            {r.dscr.toFixed(2).replace('.', ',')}x
+                                          </span>
+                                        ) : '—'}
+                                      </td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                                <tfoot className="bg-slate-100 border-t-2 border-slate-300 font-mono font-black text-slate-900">
+                                  <tr>
+                                    <td className="py-2.5 px-3 text-left font-sans uppercase">Total 20 ans</td>
+                                    <td className="py-2.5 px-3 whitespace-nowrap">{fmtInt(bessModel.totals20y.caCorrige)} €</td>
+                                    <td className="py-2.5 px-3 text-rose-700 whitespace-nowrap">-{fmtInt(bessModel.totals20y.opex)} €</td>
+                                    <td className="py-2.5 px-3 text-emerald-700 whitespace-nowrap">{fmtInt(bessModel.totals20y.ebitda)} €</td>
+                                    <td className="py-2.5 px-3 whitespace-nowrap">{fmtInt(bessModel.totals20y.serviceDette)} €</td>
+                                    <td className="py-2.5 px-3 text-blue-700 whitespace-nowrap">{fmtInt(bessModel.totals20y.cashflow)} €</td>
+                                    <td className="py-2.5 px-3 whitespace-nowrap">{fmtInt(bessModel.totals20y.cashflow)} €</td>
+                                    <td className="py-2.5 px-3 text-center">{bessModel.dscrMoyen.toFixed(2).replace('.', ',')}x</td>
+                                  </tr>
+                                </tfoot>
+                              </table>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Ventilation CAPEX Compte Tiers (500 kW BT) */}
+                      {bd && (
+                        <div className="bg-white border border-slate-200 rounded-3xl p-6 sm:p-7 shadow-sm space-y-4">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                              <div className="text-[11px] text-blue-700 uppercase tracking-widest font-black">
+                                STRUCTURE D&apos;INVESTISSEMENT • POUR COMPTE TIERS
+                              </div>
+                              <h3 className="text-base sm:text-lg font-black text-[#0b192c] mt-0.5">
+                                Ventilation CAPEX Unitaire — 500 kW BT (2 × 250 kVA)
+                              </h3>
+                            </div>
+                            <span className="px-3 py-1.5 rounded-xl bg-[#0b192c] text-white text-xs font-black font-mono">
+                              {fmtInt(bessModel.capexUnit)} € / site • Total ({bessModel.nbSites} sites) : {fmtInt(bessModel.capexTotal)} €
+                            </span>
+                          </div>
+
+                          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+                            <div className="p-4 rounded-2xl bg-blue-50/50 border border-blue-200 flex flex-col justify-between gap-3">
+                              <div>
+                                <div className="flex items-center justify-between mb-2">
+                                  <span className="text-[11px] font-black uppercase text-blue-900">A. {bd.origination.label}</span>
+                                  <span className="px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 text-[10px] font-black">{bd.origination.pct} %</span>
+                                </div>
+                                <div className="space-y-1.5">
+                                  {bd.origination.items.map((it) => (
+                                    <div key={it.label} className="flex justify-between gap-2">
+                                      <span className="text-slate-600">{it.label}</span>
+                                      <span className="font-mono font-bold text-slate-900 whitespace-nowrap">{fmtInt(it.amount)} €</span>
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                              <div className="flex justify-between pt-2 border-t border-blue-200 font-black text-blue-950">
+                                <span>Sous-total Origination</span>
+                                <span className="font-mono">{fmtInt(bd.origination.total)} €</span>
+                              </div>
+                            </div>
+
+                            <div className="p-4 rounded-2xl bg-emerald-50/50 border border-emerald-200 flex flex-col justify-between gap-3">
+                              <div>
+                                <div className="flex items-center justify-between mb-2">
+                                  <span className="text-[11px] font-black uppercase text-emerald-900">B. {bd.works.label}</span>
+                                  <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black">{bd.works.pct} %</span>
+                                </div>
+                                <div className="space-y-1.5">
+                                  {bd.works.items.map((it) => (
+                                    <div key={it.label} className="flex justify-between gap-2">
+                                      <span className="text-slate-600">{it.label}</span>
+                                      <span className="font-mono font-bold text-slate-900 whitespace-nowrap">{fmtInt(it.amount)} €</span>
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                              <div className="flex justify-between pt-2 border-t border-emerald-200 font-black text-emerald-950">
+                                <span>Sous-total Travaux</span>
+                                <span className="font-mono">{fmtInt(bd.works.total)} €</span>
+                              </div>
+                            </div>
+
+                            <div className="p-4 rounded-2xl bg-amber-50/50 border border-amber-200 flex flex-col justify-between gap-3">
+                              <div>
+                                <div className="flex items-center justify-between mb-2">
+                                  <span className="text-[11px] font-black uppercase text-amber-900">C. {bd.grid.label}</span>
+                                  <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-black">{bd.grid.pct} %</span>
+                                </div>
+                                <div className="space-y-1.5">
+                                  {bd.grid.items.map((it) => (
+                                    <div key={it.label} className="flex justify-between gap-2">
+                                      <span className="text-slate-600">{it.label}</span>
+                                      <span className="font-mono font-bold text-slate-900 whitespace-nowrap">{fmtInt(it.amount)} €</span>
+                                    </div>
+                                  ))}
+                                </div>
+                                <p className="text-[10px] text-emerald-700 font-bold mt-2 p-2 rounded-lg bg-emerald-50 border border-emerald-200">
+                                  ✓ Raccordement Conforme (BT) : 50 k€/MW (≤ 50 k€/MW)
+                                </p>
+                              </div>
+                              <div className="flex justify-between pt-2 border-t border-amber-200 font-black text-amber-950">
+                                <span>Sous-total Enedis</span>
+                                <span className="font-mono">{fmtInt(bd.grid.total)} €</span>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
 
                 {/* Matrice des 8 scénarios de stress-tests bancaires & Marges de sécurité (BESS FARADAY & EDISON) */}
                 {isBess && bessModel?.stressTests && bessModel.stressTests.length > 0 && (

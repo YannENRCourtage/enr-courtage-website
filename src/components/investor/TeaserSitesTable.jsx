@@ -198,8 +198,8 @@ export default function TeaserSitesTable({
       quotePart: site.quotePart || '42,71 k€',
       statut: site.statut || 'URBA OK',
       posteSource: site.posteSource || '',
-      ebitda: site.ebitda || '56 129 €',
-      payback: site.payback || '2,6 ans',
+      ebitda: site.ebitda || '67 806 €',
+      payback: site.payback || '3,0 ans',
       isSold: isSold,
     });
   };
@@ -423,7 +423,7 @@ export default function TeaserSitesTable({
                 {isPv ? 'TYPE DE BÂTIMENT' : 'POSTE SOURCE ENEDIS'}
               </th>
               <th className="py-3 px-3 text-right text-slate-700 whitespace-nowrap">
-                {isPv ? 'SURFACE EST.' : 'DIST. HTA'}
+                {isPv ? 'SURFACE EST.' : 'DIST. POSTE'}
               </th>
               <th className="py-3 px-3 text-right text-slate-700 whitespace-nowrap">
                 {isPv ? 'COÛT TRAVAUX HT HORS PV' : 'QUOTE-PART S3RENR'}
@@ -568,7 +568,7 @@ export default function TeaserSitesTable({
 
                   {/* EBITDA / Puissance */}
                   <td className={`py-3 px-3 text-right font-mono font-black text-[11px] text-emerald-700 whitespace-nowrap ${blurClass}`}>
-                    {isPv ? `${site.kwc || 315} kWc` : (site.ebitda || '55 438 €')}
+                    {isPv ? `${site.kwc || 315} kWc` : (site.ebitda || '67 806 €')}
                   </td>
 
                   {/* Payback / Statut */}
@@ -587,7 +587,7 @@ export default function TeaserSitesTable({
                       </span>
                     ) : (
                       <span className="font-mono text-slate-800 font-bold text-[11px] whitespace-nowrap">
-                        {site.payback || '2,6 ans'}
+                        {site.payback || '3,0 ans'}
                       </span>
                     )}
                   </td>
@@ -696,7 +696,8 @@ export default function TeaserSitesTable({
             const pbVals = activeSites.map((s) => parseFrNum(s.payback)).filter((v) => v > 0);
             const avgPaybackStr = pbVals.length > 0
               ? `${(pbVals.reduce((a, b) => a + b, 0) / pbVals.length).toFixed(1).replace('.', ',')} ans`
-              : '2,6 ans';
+              : '3,0 ans';
+            const hasHta = activeSites.some((s) => Number(s.kw) >= 1000);
 
             return (
               <tfoot className="border-t-2 border-slate-300 bg-slate-100 font-bold text-xs text-slate-900">
@@ -704,14 +705,14 @@ export default function TeaserSitesTable({
                   <td className="py-3.5 px-3 text-center font-mono text-slate-400">-</td>
                   <td className="py-3.5 px-3 text-center font-mono text-slate-400">-</td>
                   <td className="py-3.5 px-4 font-black uppercase tracking-wider text-slate-900">
-                    TOTAL DISPONIBLE ({activeStationsCount} {isPv ? 'CENTRALES' : 'STATIONS'} DANS {activeSites.length} PROJETS)
+                    TOTAL DISPONIBLE ({activeStationsCount} {isPv ? 'CENTRALES' : 'SITES BESS'})
                   </td>
                   <td className="py-3.5 px-3 text-center text-slate-400">-</td>
                   <td className="py-3.5 px-4 text-slate-600 font-medium">
                     {isPv ? `${activeSites.length} exploitants sécurisés` : `${activeSites.length} baux notariés signés`}
                   </td>
                   <td className="py-3.5 px-3 text-slate-800 font-mono">
-                    {isPv ? `${neufsCount} Neufs / ${toitCount} Toitures` : `${activeSites.length} Postes HTA`}
+                    {isPv ? `${neufsCount} Neufs / ${toitCount} Toitures` : `${activeSites.length} Racc. ${hasHta ? 'HTA 20 kV' : 'BT (2×250 kVA)'}`}
                   </td>
                   <td className="py-3.5 px-3 text-right font-mono text-slate-800">
                     {isPv ? `~${new Intl.NumberFormat('fr-FR').format(activePvSurface)} m²` : avgDistStr}
@@ -744,7 +745,7 @@ export default function TeaserSitesTable({
               <div className="flex items-center gap-2">
                 <PlusCircle className="w-5 h-5 text-purple-600" />
                 <h3 className="text-lg font-black text-[#0b192c]">
-                  Ajouter un projet — {isPv ? 'HÉLIOS (PV)' : 'VOLTA (BESS)'}
+                  Ajouter un projet — {isPv ? 'HÉLIOS (PV)' : `${portfolioDisplayName} (BESS)`}
                 </h3>
               </div>
               <button
@@ -959,7 +960,7 @@ export default function TeaserSitesTable({
                   {isPv ? 'Typologie' : 'Architecture'}
                 </span>
                 <span className="text-xs font-bold text-slate-800">
-                  {isPv ? activeModalSite.type : '4 × 125 kW'}
+                  {isPv ? activeModalSite.type : (Number(activeModalSite.kw) >= 1000 ? '8 × 125 kW (2 088 kWh)' : '4 × 125 kW (1 044 kWh)')}
                 </span>
               </div>
               <div className="bg-slate-50 p-3 rounded-2xl border border-slate-200">
@@ -969,7 +970,7 @@ export default function TeaserSitesTable({
                 <span className="text-xs font-bold text-slate-800 font-mono">
                   {isPv
                     ? (activeModalSite.cost > 0 ? `${activeModalSite.cost.toLocaleString('fr-FR')} €` : 'Existant')
-                    : (activeModalSite.posteSource || 'Réseau HTA')}
+                    : (activeModalSite.posteSource || 'Réseau BT')}
                 </span>
               </div>
               <div className="bg-emerald-50/60 p-3 rounded-2xl border border-emerald-200">
@@ -977,7 +978,7 @@ export default function TeaserSitesTable({
                   {isPv ? 'Statut Urba' : 'EBITDA An 1'}
                 </span>
                 <span className="text-xs font-black text-emerald-700 font-mono">
-                  {isPv ? (activeModalSite.statut || 'URBA OK') : (activeModalSite.ebitda || '55 438 €')}
+                  {isPv ? (activeModalSite.statut || 'URBA OK') : (activeModalSite.ebitda || '67 806 €')}
                 </span>
               </div>
             </div>
@@ -1056,27 +1057,73 @@ export default function TeaserSitesTable({
                 </div>
               )}
 
-              {activeModalSite.coords && (
-                <div className="flex justify-between items-center py-1 border-b border-slate-200">
-                  <span className="text-slate-500 font-medium">Coordonnées GPS :</span>
-                  <div className="flex items-center gap-1.5">
-                    <span className="font-mono text-slate-900 font-bold">
-                      {activeModalSite.coords.lat.toFixed(4)}, {activeModalSite.coords.lng.toFixed(4)}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => handleCopyText(`${activeModalSite.coords.lat}, ${activeModalSite.coords.lng}`, 'gps')}
-                      className="p-1 rounded bg-white hover:bg-slate-100 text-slate-500 hover:text-slate-800 border border-slate-200 transition shrink-0"
-                      title="Copier les coordonnées GPS"
-                    >
-                      {copiedField === 'gps' ? (
-                        <Check className="w-3 h-3 text-emerald-600" />
-                      ) : (
-                        <Copy className="w-3 h-3" />
-                      )}
-                    </button>
+              {(() => {
+                const gpsLat = activeModalSite.lat ?? activeModalSite.coords?.lat;
+                const gpsLng = activeModalSite.lng ?? activeModalSite.coords?.lng;
+                if (gpsLat == null || gpsLng == null) return null;
+                return (
+                  <div className="flex justify-between items-center py-1 border-b border-slate-200">
+                    <span className="text-slate-500 font-medium">Coordonnées GPS :</span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-mono text-slate-900 font-bold">
+                        {Number(gpsLat).toFixed(6)}, {Number(gpsLng).toFixed(6)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleCopyText(`${gpsLat}, ${gpsLng}`, 'gps')}
+                        className="p-1 rounded bg-white hover:bg-slate-100 text-slate-500 hover:text-slate-800 border border-slate-200 transition shrink-0"
+                        title="Copier les coordonnées GPS"
+                      >
+                        {copiedField === 'gps' ? (
+                          <Check className="w-3 h-3 text-emerald-600" />
+                        ) : (
+                          <Copy className="w-3 h-3" />
+                        )}
+                      </button>
+                    </div>
                   </div>
-                </div>
+                );
+              })()}
+
+              {!isPv && (
+                <>
+                  <div className="flex justify-between items-center py-1 border-b border-slate-200">
+                    <span className="text-slate-500 font-medium">Tension de raccordement :</span>
+                    <span className="text-slate-900 font-bold">{activeModalSite.tension || (Number(activeModalSite.kw) >= 1000 ? 'HTA 20 kV' : 'BT (2 × 250 kVA)')}</span>
+                  </div>
+                  {activeModalSite.distHta && (
+                    <div className="flex justify-between items-center py-1 border-b border-slate-200">
+                      <span className="text-slate-500 font-medium">Distance poste source ODRE :</span>
+                      <span className="font-mono text-slate-900 font-bold">{activeModalSite.distHta}</span>
+                    </div>
+                  )}
+                  {activeModalSite.quotePart && (
+                    <div className="flex justify-between items-center py-1 border-b border-slate-200">
+                      <span className="text-slate-500 font-medium">Quote-Part S3REnR :</span>
+                      <span className="font-mono text-slate-900 font-bold">{activeModalSite.quotePart}</span>
+                    </div>
+                  )}
+                  {activeModalSite.resteAffecter && (
+                    <div className="flex justify-between items-center py-1 border-b border-slate-200">
+                      <span className="text-slate-500 font-medium">Reste à affecter (ODRE) :</span>
+                      <span className="font-mono text-slate-900 font-bold">{activeModalSite.resteAffecter}</span>
+                    </div>
+                  )}
+                  {activeModalSite.zoneCre && (
+                    <div className="flex justify-between items-center py-1 border-b border-slate-200 gap-2">
+                      <span className="text-slate-500 font-medium shrink-0">Zone CRE 2025-227 :</span>
+                      <span className="text-blue-800 font-bold text-right">{activeModalSite.zoneCre}</span>
+                    </div>
+                  )}
+                  {activeModalSite.capexUnit && (
+                    <div className="flex justify-between items-center py-1 border-b border-slate-200">
+                      <span className="text-slate-500 font-medium">CAPEX / Loyer dalle :</span>
+                      <span className="font-mono text-slate-900 font-bold">
+                        {new Intl.NumberFormat('fr-FR').format(activeModalSite.capexUnit)} € • {new Intl.NumberFormat('fr-FR').format(activeModalSite.loyer || 2000)} €/an
+                      </span>
+                    </div>
+                  )}
+                </>
               )}
 
               <div className="flex justify-between items-center py-1">
@@ -1129,7 +1176,7 @@ export default function TeaserSitesTable({
                             userName: currentInvestor?.name || 'Visiteur',
                             userCompany: currentInvestor?.company || 'Non renseigné',
                             portfolioId: portfolioKey,
-                            portfolioName: isPv ? 'PROJET HÉLIOS' : 'PROJET VOLTA',
+                            portfolioName: isPv ? 'PROJET HÉLIOS' : `PROJET ${portfolioDisplayName}`,
                             fileName: doc.name,
                             fileSize: doc.size || '1.2 Mo',
                             fileType: doc.type || 'PDF',
@@ -1381,7 +1428,7 @@ export default function TeaserSitesTable({
                     <label className="block font-bold text-slate-700 mb-1">EBITDA An 1</label>
                     <input
                       type="text"
-                      value={editingSiteData.ebitda || '55 438 €'}
+                      value={editingSiteData.ebitda || '67 806 €'}
                       onChange={(e) => setEditingSiteData({ ...editingSiteData, ebitda: e.target.value })}
                       className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 font-semibold text-slate-800"
                     />
@@ -1390,7 +1437,7 @@ export default function TeaserSitesTable({
                     <label className="block font-bold text-slate-700 mb-1">Payback</label>
                     <input
                       type="text"
-                      value={editingSiteData.payback || '2,6 ans'}
+                      value={editingSiteData.payback || '3,0 ans'}
                       onChange={(e) => setEditingSiteData({ ...editingSiteData, payback: e.target.value })}
                       className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 font-semibold text-slate-800"
                     />

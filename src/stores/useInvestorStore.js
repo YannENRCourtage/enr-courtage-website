@@ -71,8 +71,8 @@ export const DEFAULT_PORTFOLIO_SETTINGS = {
   faraday: {
     active: true,
     label: 'FARADAY (BESS)',
-    description: '25 sites stockage batteries autonome HTA 20 kV (25,0 MW • 1 MW/site)',
-    capex500kW: 229000,
+    description: '26 sites stockage batteries autonome BT 2×250 kVA (13,0 MW • 500 kW/site)',
+    capex500kW: 204000,
     capex1MW: 318300,
     loyer500kW: 2000,
     loyer1MW: 4000,
@@ -83,8 +83,8 @@ export const DEFAULT_PORTFOLIO_SETTINGS = {
   edison: {
     active: true,
     label: 'EDISON (BESS)',
-    description: '20 sites stockage batteries autonome HTA 20 kV (20,0 MW • 1 MW/site)',
-    capex500kW: 229000,
+    description: '20 sites stockage batteries autonome BT 2×250 kVA (10,0 MW • 500 kW/site)',
+    capex500kW: 204000,
     capex1MW: 318300,
     loyer500kW: 2000,
     loyer1MW: 4000,
@@ -484,6 +484,7 @@ export const useInvestorStore = create(
 
       // Paramètres & activation des portefeuilles (Gestion des Portefeuilles Admin)
       portfolioSettings: DEFAULT_PORTFOLIO_SETTINGS,
+      bessCatalogVersion: '2026-12-23-500kw-bt',
 
       adminUpdatePortfolioSettings: (portfolioId, updates) => {
         const current = get().currentInvestor;
@@ -3203,17 +3204,28 @@ Nous restons à votre entière disposition pour tout échange complémentaire.`;
 
         // Initialize Data Room, Portfolio Settings & Sites state containers if needed
         const prevFaraday = state.portfolioSettings?.faraday || {};
+        const prevEdison = state.portfolioSettings?.edison || {};
         const migratedFaradayCapex1MW =
           prevFaraday.capex1MW === 438000 ? 318300 : (prevFaraday.capex1MW ?? DEFAULT_PORTFOLIO_SETTINGS.faraday.capex1MW);
+        const migratedFaradayCapex500kW =
+          prevFaraday.capex500kW === 229000 ? 204000 : (prevFaraday.capex500kW ?? DEFAULT_PORTFOLIO_SETTINGS.faraday.capex500kW);
+        const migratedEdisonCapex500kW =
+          prevEdison.capex500kW === 229000 ? 204000 : (prevEdison.capex500kW ?? DEFAULT_PORTFOLIO_SETTINGS.edison.capex500kW);
         state.portfolioSettings = {
           helios: { ...DEFAULT_PORTFOLIO_SETTINGS.helios, ...(state.portfolioSettings?.helios || {}) },
           faraday: {
             ...DEFAULT_PORTFOLIO_SETTINGS.faraday,
             ...prevFaraday,
+            capex500kW: migratedFaradayCapex500kW,
             capex1MW: migratedFaradayCapex1MW,
             description: DEFAULT_PORTFOLIO_SETTINGS.faraday.description,
           },
-          edison: { ...DEFAULT_PORTFOLIO_SETTINGS.edison, ...(state.portfolioSettings?.edison || {}) },
+          edison: {
+            ...DEFAULT_PORTFOLIO_SETTINGS.edison,
+            ...prevEdison,
+            capex500kW: migratedEdisonCapex500kW,
+            description: DEFAULT_PORTFOLIO_SETTINGS.edison.description,
+          },
         };
         state.deletedDefaultDocs = state.deletedDefaultDocs || {};
         state.customDataRoom = state.customDataRoom || {};
@@ -3221,6 +3233,15 @@ Nous restons à votre entière disposition pour tout échange complémentaire.`;
         state.deletedSites = { helios: [], faraday: [], edison: [], volta: [], ...(state.deletedSites || {}) };
         state.customSites = { helios: [], faraday: [], edison: [], volta: [], ...(state.customSites || {}) };
         state.modifiedSites = { helios: {}, faraday: {}, edison: {}, volta: {}, ...(state.modifiedSites || {}) };
+
+        // Migration unique du catalogue BESS vers FARADAY (26 sites) & EDISON (20 sites) en 500 kW BT
+        if (state.bessCatalogVersion !== '2026-12-23-500kw-bt') {
+          state.soldSites = { ...state.soldSites, faraday: [], edison: [] };
+          state.deletedSites = { ...state.deletedSites, faraday: [], edison: [] };
+          state.customSites = { ...state.customSites, faraday: [], edison: [] };
+          state.modifiedSites = { ...state.modifiedSites, faraday: {}, edison: {} };
+          state.bessCatalogVersion = '2026-12-23-500kw-bt';
+        }
 
         // Safely recover and merge any custom data room files from past storage keys
         try {

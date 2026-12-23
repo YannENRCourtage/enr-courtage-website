@@ -457,24 +457,24 @@ export default function InvestorDashboard({ defaultToAdmin = false }) {
                             Filière Stockage Batteries Autonomes (BESS Stand-Alone)
                           </div>
                           <h2 className="text-sm sm:text-base font-black text-[#0b192c]">
-                            Centrales BESS HTA 20 kV — 1 MW / site • Modèle Clean Horizon 20 ans
+                            Centrales BESS BT (2 × 250 kVA) — 500 kW / site • Modèle Clean Horizon 20 ans
                           </h2>
                         </div>
                       </div>
                       <span className="px-2.5 py-1 rounded-full text-[11px] font-black bg-cyan-100 text-cyan-950 border border-cyan-300">
-                        {(canAccessFaraday ? 1 : 0) + (canAccessEdison ? 1 : 0)} Portefeuilles BESS • 45,0 MW (45 sites)
+                        {(canAccessFaraday ? 1 : 0) + (canAccessEdison ? 1 : 0)} Portefeuilles BESS • 23,0 MW (46 sites)
                       </span>
                     </div>
 
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                      {/* CARTE PORTEFEUILLE 1 : PORTEFEUILLE FARADAY (BESS STAND-ALONE 23,0 / 11,5 MW) */}
+                      {/* CARTE PORTEFEUILLE 1 : PORTEFEUILLE FARADAY (BESS STAND-ALONE 13,0 MW • 26 SITES) */}
                       {canAccessFaraday && (
                       <div className="bg-white border border-cyan-200/80 border-t-4 border-t-cyan-500 rounded-3xl p-6 sm:p-7 shadow-sm flex flex-col justify-between hover:border-cyan-400 transition-all">
                         <div>
                           <div className="flex items-center justify-between gap-2 mb-3">
                             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-black uppercase tracking-wider bg-cyan-100 text-cyan-900 border border-cyan-300">
                               <Battery className="w-3.5 h-3.5 text-cyan-700" />
-                              BESS Stand-Alone • HTA 20 kV
+                              BESS Stand-Alone • BT (2 × 250 kVA)
                             </span>
                             <span className="text-xs font-bold text-slate-500">
                               Modèle : <strong className="text-slate-800">Clean Horizon 20 ans</strong>
@@ -482,10 +482,10 @@ export default function InvestorDashboard({ defaultToAdmin = false }) {
                           </div>
 
                           <h3 className="text-2xl font-black text-[#0b192c] tracking-tight">
-                            Portefeuille <span className="text-cyan-600">FARADAY</span> — 25,0 MW
+                            Portefeuille <span className="text-cyan-600">FARADAY</span> — 13,0 MW
                           </h3>
                           <p className="text-xs text-slate-600 font-medium mt-1 leading-relaxed">
-                            Grappe consolidée de 25 centrales de stockage par batteries autonomes (Armoires BESS) en Nouvelle-Aquitaine — 1 MW / 2 088 kWh par site.
+                            Grappe consolidée de 26 centrales de stockage par batteries autonomes (CESC Mercury 261) en Nouvelle-Aquitaine — 500 kW BT / 1 044 kWh par site.
                           </p>
 
                           {/* Métriques Faraday */}
@@ -494,22 +494,22 @@ export default function InvestorDashboard({ defaultToAdmin = false }) {
                               <span className="text-[10px] uppercase tracking-wider font-extrabold text-cyan-800/80 block">
                                 Sites Sécurisés
                               </span>
-                              <span className="text-lg font-black text-[#0b192c]">25 sites</span>
+                              <span className="text-lg font-black text-[#0b192c]">26 sites</span>
                               <span className="text-[10px] font-bold text-slate-500 block">Baux 20 ans</span>
                             </div>
                             <div className="p-3 rounded-2xl bg-cyan-50/50 border border-cyan-200/70 text-center">
                               <span className="text-[10px] uppercase tracking-wider font-extrabold text-cyan-800/80 block">
                                 Capacité (2h)
                               </span>
-                              <span className="text-lg font-black text-cyan-700">52,20 MWh</span>
-                              <span className="text-[10px] font-bold text-slate-500 block">25,0 MW (1 MW / site)</span>
+                              <span className="text-lg font-black text-cyan-700">27,14 MWh</span>
+                              <span className="text-[10px] font-bold text-slate-500 block">13,0 MW (500 kW BT)</span>
                             </div>
                             <div className="p-3 rounded-2xl bg-cyan-50/50 border border-cyan-200/70 text-center">
                               <span className="text-[10px] uppercase tracking-wider font-extrabold text-cyan-800/80 block">
                                 TRI &amp; DSCR
                               </span>
-                              <span className="text-lg font-black text-emerald-700">27,1 %</span>
-                              <span className="text-[10px] font-bold text-slate-500 block">DSCR Min 2,42x</span>
+                              <span className="text-lg font-black text-emerald-700">18,6 %</span>
+                              <span className="text-[10px] font-bold text-slate-500 block">DSCR Min 1,74x</span>
                             </div>
                           </div>
 
@@ -517,15 +517,15 @@ export default function InvestorDashboard({ defaultToAdmin = false }) {
                           <ul className="text-xs space-y-2 text-slate-600 font-medium border-t border-cyan-100 pt-4">
                             <li className="flex items-center gap-2">
                               <Check className="w-4 h-4 text-cyan-600 shrink-0" />
-                              <span>25 sites × 1 MW / 2 088 kWh • Loyer 4 000 €/an/site (100 k€/an)</span>
+                              <span>26 sites × 500 kW BT / 1 044 kWh • Loyer 2 000 €/an/site (52 k€/an)</span>
                             </li>
                             <li className="flex items-center gap-2">
                               <Check className="w-4 h-4 text-cyan-600 shrink-0" />
-                              <span>CAPEX consolidé 7,96 M€ (318,3 k€/site en 1 MW) • Dette Senior 80/20 (12 ans @ 4,30%)</span>
+                              <span>CAPEX consolidé 5,30 M€ (204 k€/site en 500 kW BT) • Dette Senior 80/20 (12 ans @ 4,30%)</span>
                             </li>
                             <li className="flex items-center gap-2">
                               <Check className="w-4 h-4 text-cyan-600 shrink-0" />
-                              <span>Revenus Clean Horizon 20 ans : 65,55 M€ corrigés • EBITDA 44,22 M€ • TURPE 7</span>
+                              <span>Revenus Clean Horizon 20 ans : 34,09 M€ corrigés • EBITDA 20,73 M€ (1,76 M€ An 1)</span>
                             </li>
                           </ul>
                         </div>
@@ -553,14 +553,14 @@ export default function InvestorDashboard({ defaultToAdmin = false }) {
                       </div>
                       )}
 
-                      {/* CARTE PORTEFEUILLE 2 : PORTEFEUILLE EDISON (BESS STAND-ALONE 20,0 / 10,0 MW) */}
+                      {/* CARTE PORTEFEUILLE 2 : PORTEFEUILLE EDISON (BESS STAND-ALONE 10,0 MW • 20 SITES) */}
                       {canAccessEdison && (
                       <div className="bg-white border border-indigo-200/80 border-t-4 border-t-indigo-600 rounded-3xl p-6 sm:p-7 shadow-sm flex flex-col justify-between hover:border-indigo-400 transition-all">
                         <div>
                           <div className="flex items-center justify-between gap-2 mb-3">
                             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-black uppercase tracking-wider bg-indigo-100 text-indigo-900 border border-indigo-300">
                               <Battery className="w-3.5 h-3.5 text-indigo-700" />
-                              BESS Stand-Alone • HTA 20 kV
+                              BESS Stand-Alone • BT (2 × 250 kVA)
                             </span>
                             <span className="text-xs font-bold text-slate-500">
                               Modèle : <strong className="text-slate-800">Clean Horizon 20 ans</strong>
@@ -568,10 +568,10 @@ export default function InvestorDashboard({ defaultToAdmin = false }) {
                           </div>
 
                           <h3 className="text-2xl font-black text-[#0b192c] tracking-tight">
-                            Portefeuille <span className="text-indigo-600">EDISON</span> — 20,0 MW
+                            Portefeuille <span className="text-indigo-600">EDISON</span> — 10,0 MW
                           </h3>
                           <p className="text-xs text-slate-600 font-medium mt-1 leading-relaxed">
-                            Grappe consolidée de 20 centrales de stockage par batteries autonomes (Armoires BESS) dans le Grand Sud-Ouest — 1 MW / 2 088 kWh par site.
+                            Grappe consolidée de 20 centrales de stockage par batteries autonomes (CESC Mercury 261) — 500 kW BT / 1 044 kWh par site.
                           </p>
 
                           {/* Métriques Edison */}
@@ -587,15 +587,15 @@ export default function InvestorDashboard({ defaultToAdmin = false }) {
                               <span className="text-[10px] uppercase tracking-wider font-extrabold text-indigo-800/80 block">
                                 Capacité (2h)
                               </span>
-                              <span className="text-lg font-black text-indigo-700">41,76 MWh</span>
-                              <span className="text-[10px] font-bold text-slate-500 block">20,0 MW (1 MW / site)</span>
+                              <span className="text-lg font-black text-indigo-700">20,88 MWh</span>
+                              <span className="text-[10px] font-bold text-slate-500 block">10,0 MW (500 kW BT)</span>
                             </div>
                             <div className="p-3 rounded-2xl bg-indigo-50/50 border border-indigo-200/70 text-center">
                               <span className="text-[10px] uppercase tracking-wider font-extrabold text-indigo-800/80 block">
                                 TRI &amp; DSCR
                               </span>
-                              <span className="text-lg font-black text-emerald-700">27,1 %</span>
-                              <span className="text-[10px] font-bold text-slate-500 block">DSCR Min 2,43x</span>
+                              <span className="text-lg font-black text-emerald-700">18,6 %</span>
+                              <span className="text-[10px] font-bold text-slate-500 block">DSCR Min 1,74x</span>
                             </div>
                           </div>
 
@@ -603,15 +603,15 @@ export default function InvestorDashboard({ defaultToAdmin = false }) {
                           <ul className="text-xs space-y-2 text-slate-600 font-medium border-t border-indigo-100 pt-4">
                             <li className="flex items-center gap-2">
                               <Check className="w-4 h-4 text-indigo-600 shrink-0" />
-                              <span>20 sites × 1 MW / 2 088 kWh • Loyer 4 000 €/an/site (80 k€/an)</span>
+                              <span>20 sites × 500 kW BT / 1 044 kWh • Loyer 2 000 €/an/site (40 k€/an)</span>
                             </li>
                             <li className="flex items-center gap-2">
                               <Check className="w-4 h-4 text-indigo-600 shrink-0" />
-                              <span>CAPEX consolidé 6,37 M€ (318,3 k€/site en 1 MW) • Dette Senior 80/20 (12 ans @ 4,30%)</span>
+                              <span>CAPEX consolidé 4,08 M€ (204 k€/site en 500 kW BT) • Dette Senior 80/20 (12 ans @ 4,30%)</span>
                             </li>
                             <li className="flex items-center gap-2">
                               <Check className="w-4 h-4 text-indigo-600 shrink-0" />
-                              <span>Revenus Clean Horizon 20 ans : 52,44 M€ corrigés • EBITDA 35,38 M€ • TURPE 7</span>
+                              <span>Revenus Clean Horizon 20 ans : 26,22 M€ corrigés • EBITDA 15,94 M€ (1,36 M€ An 1)</span>
                             </li>
                           </ul>
                         </div>
@@ -773,7 +773,7 @@ export default function InvestorDashboard({ defaultToAdmin = false }) {
                       }`}
                     >
                       <Battery className="w-4 h-4" />
-                      <span>Data Room FARADAY (BESS • 25 sites)</span>
+                      <span>Data Room FARADAY (BESS • 26 sites)</span>
                     </button>
                   )}
                   {canAccessEdison && (

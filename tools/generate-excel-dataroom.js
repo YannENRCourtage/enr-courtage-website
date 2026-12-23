@@ -1,6 +1,8 @@
 import fs from 'fs';
 import path from 'path';
 import XLSX from 'xlsx';
+import { FARADAY_SITES, EDISON_SITES } from '../src/data/investorData.js';
+import { computeFaradayModel } from '../src/utils/faradayFinanceEngine.js';
 
 const outputDir = path.resolve('public/documents/dataroom');
 if (!fs.existsSync(outputDir)) {
@@ -115,4 +117,154 @@ function createHeliosConsolidatedMatrix() {
 }
 
 createHeliosConsolidatedMatrix();
+
+// ============================================================================
+// 2. BUSINESS PLANS & MATRICES CAPARÉSEAU ODRE — FARADAY (26) & EDISON (20)
+// ============================================================================
+function createBessPortfolioWorkbooks({ key, label, sites, bpFileName, odreFileName }) {
+  const model = computeFaradayModel({
+    powerKw: 500,
+    nbSites: sites.length,
+    overrides: {
+      capexUnit: 204000,
+      loyerAn1Unit: 2000,
+      turpeAn1Unit: 8420,
+      debtSharePct: 80,
+      loanYears: 12,
+      allInRatePct: 4.30,
+    },
+  });
+
+  // Classeur Business Plan Consolidé (2 onglets : Portefeuille + Modèle Financier 20 ans)
+  const bpWb = XLSX.utils.book_new();
+
+  const siteHeaders = [
+    'N°', 'Site', 'Bailleur', 'Coordonnées GPS', 'Commune', 'Code Postal',
+    'Puissance (kW)', 'Tension Raccordement', 'Capacité (kWh)',
+    'Poste Source ODRE', 'Distance (km)', 'Quote-Part S3REnR',
+    'Reste à affecter (MW)', 'Zone CRE 2025-227',
+    'CAPEX Total (€)', 'CA Annuel 1 (€)', 'EBITDA An 1 (€)',
+    'TRI Projet (%)', 'Payback (ans)', 'Loyer Dalle (€/an)',
+  ];
+
+  const siteRows = sites.map((s, idx) => [
+    idx + 1,
+    s.client || s.name,
+    s.bailleur || s.client || '',
+    `${s.lat}, ${s.lng}`,
+    s.ville || s.name,
+    s.cp || '',
+    500,
+    'BT (2 × 250 kVA)',
+    1044,
+    s.posteSource || '',
+    parseFloat(String(s.distHta || '0').replace(',', '.')) || 0,
+    s.quotePart || '',
+    s.resteAffecter || '',
+    s.zoneCre || '',
+    204000,
+    model.caUnitCorrigeAn1,
+    model.ebitdaUnitAn1,
+    20.74,
+    3,
+    2000,
+  ]);
+
+  const wsSites = XLSX.utils.aoa_to_sheet([siteHeaders, ...siteRows]);
+  wsSites['!cols'] = [
+    { wch: 6 }, { wch: 22 }, { wch: 24 }, { wch: 22 }, { wch: 28 }, { wch: 12 },
+    { wch: 14 }, { wch: 20 }, { wch: 14 }, { wch: 22 }, { wch: 14 }, { wch: 16 },
+    { wch: 22 }, { wch: 46 }, { wch: 16 }, { wch: 16 }, { wch: 16 },
+    { wch: 14 }, { wch: 14 }, { wch: 16 },
+  ];
+  XLSX.utils.book_append_sheet(bpWb, wsSites, `Portefeuille_BESS_${key}`);
+
+  const finHeaders = [
+    'Année', 'CA Brut (€)', 'CA Corrigé (€)', 'OPEX Consolidés (€)',
+    'EBITDA Consolidé (€)', 'Service Dette (12 ans à 4.30%) (€)',
+    'Cash-Flow Net (€)', 'Cumul Trésorerie (€)', 'DSCR',
+  ];
+  const finRows = model.rows.map((r) => [
+    `Année ${r.yearIndex} (${r.year})`,
+    r.caBrut,
+    r.ca,
+    r.opex,
+    r.ebitda,
+    r.dette,
+    r.cashflow,
+    r.cumul,
+    r.dscr !== null ? Number(r.dscr.toFixed(2)) : '',
+  ]);
+  finRows.push([
+    'TOTAL 20 ANS',
+    model.totals20y.caBrut,
+    model.totals20y.caCorrige,
+    model.totals20y.opex,
+    model.totals20y.ebitda,
+    model.totals20y.serviceDette,
+    model.totals20y.cashflow,
+    model.totals20y.cashflow,
+    Number(model.dscrMoyen.toFixed(2)),
+  ]);
+
+  const wsFin = XLSX.utils.aoa_to_sheet([finHeaders, ...finRows]);
+  wsFin['!cols'] = [
+    { wch: 20 }, { wch: 16 }, { wch: 16 }, { wch: 20 },
+    { wch: 20 }, { wch: 28 }, { wch: 18 }, { wch: 20 }, { wch: 10 },
+  ];
+  XLSX.utils.book_append_sheet(bpWb, wsFin, 'Modele_Financier_20_Ans');
+  XLSX.writeFile(bpWb, path.join(outputDir, bpFileName));
+
+  // Classeur Matrice Caparéseau ODRE dédiée
+  const odreWb = XLSX.utils.book_new();
+  const odreHeaders = [
+    'N°', 'Site', 'Bailleur', 'Commune', 'Code Postal', 'Département',
+    'Latitude', 'Longitude', 'Tension Raccordement', 'Poste Source ODRE',
+    'Distance (km)', 'Quote-Part S3REnR', 'Reste à affecter (ODRE)',
+    'Zone CRE 2025-227', 'Statut Urbanisme',
+  ];
+  const odreRows = sites.map((s, idx) => [
+    idx + 1,
+    s.client || s.name,
+    s.bailleur || s.client || '',
+    s.ville || s.name,
+    s.cp || '',
+    s.dept || '',
+    s.lat,
+    s.lng,
+    'BT (2 × 250 kVA)',
+    s.posteSource || '',
+    parseFloat(String(s.distHta || '0').replace(',', '.')) || 0,
+    s.quotePart || '',
+    s.resteAffecter || '',
+    s.zoneCre || '',
+    s.statut || 'URBA OK',
+  ]);
+  const wsOdre = XLSX.utils.aoa_to_sheet([odreHeaders, ...odreRows]);
+  wsOdre['!cols'] = [
+    { wch: 6 }, { wch: 22 }, { wch: 24 }, { wch: 28 }, { wch: 12 }, { wch: 12 },
+    { wch: 12 }, { wch: 12 }, { wch: 20 }, { wch: 22 }, { wch: 14 }, { wch: 16 },
+    { wch: 24 }, { wch: 46 }, { wch: 16 },
+  ];
+  XLSX.utils.book_append_sheet(odreWb, wsOdre, `Capareseau_ODRE_${key}`);
+  XLSX.writeFile(odreWb, path.join(outputDir, odreFileName));
+
+  console.log(`✓ Classeurs ${label} générés (${sites.length} sites)`);
+}
+
+createBessPortfolioWorkbooks({
+  key: 'FARADAY',
+  label: 'FARADAY',
+  sites: FARADAY_SITES,
+  bpFileName: 'Business_Plan_Consolide_FARADAY_26_Sites.xlsx',
+  odreFileName: 'Matrice_Capareseau_ODRE_FARADAY_26_Sites.xlsx',
+});
+
+createBessPortfolioWorkbooks({
+  key: 'EDISON',
+  label: 'EDISON',
+  sites: EDISON_SITES,
+  bpFileName: 'Business_Plan_Consolide_EDISON_20_Sites.xlsx',
+  odreFileName: 'Matrice_Capareseau_ODRE_EDISON_20_Sites.xlsx',
+});
 
